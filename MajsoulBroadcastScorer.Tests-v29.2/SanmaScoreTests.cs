@@ -4,6 +4,27 @@ namespace MajsoulBroadcastScorer.Tests.V27;
 
 public sealed class SanmaScoreTests
 {
+    [Theory]
+    [InlineData(OverlayLayoutStyle.FrierenSanma, true, "frieren", 2)]
+    [InlineData(OverlayLayoutStyle.FrierenVerticalAvatar, true, "frieren", 0)]
+    [InlineData(OverlayLayoutStyle.VerticalAvatar, false, "mint", 0)]
+    [InlineData(OverlayLayoutStyle.VerticalMatch, false, "mint", 1)]
+    [InlineData(OverlayLayoutStyle.TeamMode, false, "mint", 2)]
+    public void LegacyCardsMigrateOnceAndSelectScoringByTable(OverlayLayoutStyle style, bool delta, string frame, int names)
+    {
+        var settings = new V27Settings { OverlayStyle = style };
+        settings.MigrateCards();
+        Assert.Equal(delta, settings.UseDeltaCards);
+        Assert.Equal(frame, settings.EventFrame);
+        Assert.Equal(names, settings.CardNames);
+        Assert.Equal(OverlayLayoutStyle.FrierenSanma, settings.CardStyle(3));
+        Assert.Equal(delta ? OverlayLayoutStyle.FrierenVerticalAvatar : OverlayLayoutStyle.VerticalMatch, settings.CardStyle(4));
+        settings.EventFrame = "assets/custom.png";
+        settings = V27SettingsJson.Deserialize(V27SettingsJson.Serialize(settings));
+        settings.MigrateCards();
+        Assert.Equal("assets/custom.png", settings.EventFrame);
+    }
+
     [Fact]
     public void FinalDeltasFollowAccountsAcrossSeatChangesWithoutRecounting()
     {

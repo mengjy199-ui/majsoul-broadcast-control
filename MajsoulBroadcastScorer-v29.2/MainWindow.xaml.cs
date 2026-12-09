@@ -59,6 +59,7 @@ public partial class MainWindow : Window
         _settingsStore = settingsStore;
         _settings = settings;
         _settings.Normalize();
+        _settings.MigrateCards();
         if (_settings.OverlayStyle == OverlayLayoutStyle.HorizontalPlayers)
             _settings.OverlayStyle = OverlayLayoutStyle.VerticalAvatar;
         foreach (var player in _settings.Players)
@@ -105,7 +106,14 @@ public partial class MainWindow : Window
         ContestIdTextBox.Text = _settings.ContestId;
         BackendStatusText.Text = "观战后台：" + _backendManager.Status;
         ApiDelayTextBox.Text = _settings.ApiDisplayDelaySeconds.ToString("0.##", CultureInfo.CurrentCulture);
-        OverlayStyleComboBox.SelectedValue = StyleName(_stylePublication.PreviewStyle);
+        OverlayStyleComboBox.SelectedValue = _settings.OverlayStyle == OverlayLayoutStyle.GapConditions ? "逆转分析" : "选手卡";
+        CardNames.SelectedIndex = Math.Clamp(_settings.CardNames, 0, 2);
+        SetCardRuleControl();
+        CardGap.Value = _settings.SanmaPlayerGap;
+        TeamFont.Value = _settings.TeamFont;
+        AvatarScale.Value = _settings.AvatarScale;
+        AvatarOffsetX.Value = _settings.AvatarOffsetX;
+        AvatarOffsetY.Value = _settings.AvatarOffsetY;
         GapTargetComboBox.SelectedValue = _settings.GapTargetMode switch
         {
             ReversalTargetMode.TopTwo => "逆转前二",
@@ -113,8 +121,7 @@ public partial class MainWindow : Window
             _ => "逆转上一位"
         };
         ShowTotalCheckBox.IsChecked = _settings.ShowTotalPoints;
-        SanmaGapSlider.Value = _settings.SanmaPlayerGap;
-        SanmaGapValue.Text = $"{_settings.SanmaPlayerGap} px";
+
         VerticalNameComboBox.SelectedValue = _verticalCardPublication.Preview.Name == VerticalNameContent.TeamName ? "所属队伍" : "选手姓名";
         VerticalNumberComboBox.SelectedValue = _verticalCardPublication.Preview.Number == VerticalNumberContent.CurrentScore ? "当前分数（持有点数）" : "精算点";
         WriteLeftBoardFocusControls();
@@ -486,6 +493,15 @@ public partial class MainWindow : Window
     {
         _reducer.UpdateSettings(_settings);
         var display = _reducer.Current;
+        var analysis = OverlayStyleComboBox.SelectedValue as string == "逆转分析";
+        var style = analysis ? OverlayLayoutStyle.GapConditions : _settings.CardStyle(display.Players.Count);
+        _stylePublication.Select(style);
+        _stylePublication.Confirm();
+        _settings.OverlayStyle = style;
+        _updatingUi = true;
+        SetCardRuleControl();
+        _updatingUi = false;
+        UpdateFrameControls(display);
         UpdateStatusOnly(display);
         UpdateGapPlayerOptions(display);
         UpdatePlayerEditors(display);
@@ -532,19 +548,10 @@ public partial class MainWindow : Window
             : Visibility.Collapsed;
         EventCopyGroup.Visibility = Visibility.Collapsed;
         LiveAssetsGroup.Visibility = Visibility.Collapsed;
-        OverlayStyleStatusText.Text = $"当前样式：{StyleName(_stylePublication.PublishedStyle)} · 选择后自动同步 OBS";
+        OverlayStyleStatusText.Text = previewStyle == OverlayLayoutStyle.GapConditions ? "逆转分析 · 四人对局" : $"选手卡 · {_reducer.Current.Players.Count} 人";
     }
 
-    private static string StyleName(OverlayLayoutStyle style) => style switch
-    {
-        OverlayLayoutStyle.VerticalAvatar => "竖排头像",
-        OverlayLayoutStyle.FrierenVerticalAvatar => "竖排头像·芙莉莲（四人）",
-        OverlayLayoutStyle.FrierenSanma => "竖排头像‧芙莉莲‧三人南",
-        OverlayLayoutStyle.VerticalMatch => "竖排头像·赛事展示",
-        OverlayLayoutStyle.TeamMode => "队伍模式",
-        OverlayLayoutStyle.GapConditions => "分差与逆转",
-        _ => "竖排头像"
-    };
+
 
     private void UpdateGapPlayerOptions(LiveDisplayState display)
     {
@@ -623,7 +630,7 @@ public partial class MainWindow : Window
                 {
                     AvatarFrameDisplayMode.Custom => "自定义头像框",
                     AvatarFrameDisplayMode.Hidden => "隐藏头像框",
-                    _ => "默认边框"
+                    _ => "跟随赛事头像框"
                 };
                 editor.AvatarFrameStatus = _playerPresentationDraft.IsAvatarFrameDirty(shown.Seat)
                     ? "待更新"
@@ -1047,6 +1054,80 @@ public partial class MainWindow : Window
         catch (Exception exception) { MessageBox.Show(exception.Message, "上传素材失败"); }
     }
 
+    private void SetCardRuleControl()
+    {
+        bool four = _reducer.Current.Players.Count == 4;
+        CardRule.IsEnabled = four;
+        CardRule.SelectedIndex = four && _settings.UseDeltaCards == false ? 1 : 0;
+    }
+
+    private void CardOptions_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_updatingUi || !IsLoaded) return;
+        if (sender == CardRule) _settings.UseDeltaCards = CardRule.SelectedIndex == 0;
+        _settings.CardNames = CardNames.SelectedIndex;
+        RefreshAll();
+        SaveRefresh();
+    }
+
+    private void CardLayout_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_updatingUi || !IsLoaded) return;
+        _settings.TeamFont = (int)TeamFont.Value;
+        _settings.AvatarScale = (int)AvatarScale.Value;
+        _settings.AvatarOffsetX = (int)AvatarOffsetX.Value;
+        _settings.AvatarOffsetY = (int)AvatarOffsetY.Value;
+        _settings.SanmaPlayerGap = (int)CardGap.Value;
+        _sanmaGapChanged = true;
+        UpdateObs(_reducer.Current);
+    }
+
+    private string? ResolveEventFrame() => _settings.EventFrame switch
+    {
+        "mint" or "frieren" => Path.Combine(AppContext.BaseDirectory, "Assets", "Overlay", _settings.EventFrame == "mint" ? "mint-avatar-frame.png" : "frieren-avatar-frame.png"),
+        _ => _settingsStore.ResolveAsset(_settings.EventFrame)
+    };
+
+    private string? _frameThumbnailPath;
+    private void UpdateFrameControls(LiveDisplayState display)
+    {
+        var path = ResolveEventFrame();
+        if (_frameThumbnailPath != path)
+        {
+            FrameThumbnail.Source = path == null ? null : LoadBitmap(path, 96);
+            _frameThumbnailPath = path;
+        }
+        var exceptions = display.Players.Where(player => _playerPresentationDraft.GetAvatarFrameMode(player.Seat, player.AvatarFrameMode) != AvatarFrameDisplayMode.Default)
+            .Select(player => player.Nickname).ToArray();
+        FrameExceptions.Text = exceptions.Length > 0 ? "单独设置：" + string.Join("、", exceptions) : "";
+        FollowFrameButton.Visibility = exceptions.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private void FollowFrame_Click(object sender, RoutedEventArgs e)
+    {
+        foreach (var player in _reducer.Current.Players)
+            _playerPresentationDraft.StageAvatarFrameMode(player.Seat, AvatarFrameDisplayMode.Default);
+        RefreshAll();
+        UpdateConfirmChangesButton();
+    }
+
+    private async void EventFrame_Click(object sender, RoutedEventArgs e)
+    {
+        try
+        {
+            if (sender is Button { Tag: string preset }) _settings.EventFrame = preset;
+            else
+            {
+                var dialog = new OpenFileDialog { Filter = "透明 PNG|*.png", CheckFileExists = true };
+                if (dialog.ShowDialog(this) != true) return;
+                if (LoadBitmap(dialog.FileName, 96) == null) throw new InvalidDataException("无法读取头像框。");
+                _settings.EventFrame = await _settingsStore.ImportAssetAsync(dialog.FileName, $"event-frame-{Guid.NewGuid():N}");
+            }
+            await SaveRefreshAsync();
+        }
+        catch (Exception error) { MessageBox.Show(error.Message, "更换头像框失败"); }
+    }
+
     private static string? PickImage()
     {
         var dialog = new OpenFileDialog
@@ -1067,21 +1148,9 @@ public partial class MainWindow : Window
 
     private void OverlayStyle_Changed(object sender, SelectionChangedEventArgs e)
     {
-        if (_updatingUi || OverlayStyleComboBox.SelectedValue is not string value)
+        if (_updatingUi || OverlayStyleComboBox.SelectedValue is not string)
             return;
-        var selectedStyle = value switch
-        {
-            "竖排头像" => OverlayLayoutStyle.VerticalAvatar,
-            "竖排头像·芙莉莲（四人）" => OverlayLayoutStyle.FrierenVerticalAvatar,
-            "竖排头像‧芙莉莲‧三人南" => OverlayLayoutStyle.FrierenSanma,
-            "竖排头像·赛事展示" => OverlayLayoutStyle.VerticalMatch,
-            "队伍模式" => OverlayLayoutStyle.TeamMode,
-            "分差与逆转" => OverlayLayoutStyle.GapConditions,
-            _ => OverlayLayoutStyle.VerticalAvatar
-        };
-        _stylePublication.Select(selectedStyle);
-        _stylePublication.Confirm();
-        _settings.OverlayStyle = _stylePublication.PublishedStyle;
+        RefreshAll();
         SaveRefresh();
     }
 
@@ -1389,7 +1458,7 @@ public partial class MainWindow : Window
             var cumulative = previousPoints.TryGetValue(player.AccountId, out var previous)
                 ? ledger?.ProjectedTotal(previous, deltaScore) : null;
             var path = _settingsStore.ResolveAsset(player.AvatarPath);
-            var framePath = _settingsStore.ResolveAsset(player.AvatarFramePath);
+            var framePath = player.AvatarFrameMode == AvatarFrameDisplayMode.Default ? ResolveEventFrame() : _settingsStore.ResolveAsset(player.AvatarFramePath);
             paths[$"avatar-{player.Seat}"] = path;
             paths[$"avatar-frame-{player.Seat}"] = framePath;
             var points = calculatedBySeat?.GetValueOrDefault(player.Seat);
@@ -1410,10 +1479,11 @@ public partial class MainWindow : Window
                 {
                     AvatarFrameDisplayMode.Custom => "custom",
                     AvatarFrameDisplayMode.Hidden => "hidden",
-                    _ => "default"
+                    AvatarFrameDisplayMode.Default when _settings.EventFrame == "mint" => "mint",
+                    _ => "custom"
                 },
                 framePath is not null,
-                VersionOf(framePath))
+                HashCode.Combine(framePath, VersionOf(framePath)))
             {
                 SanmaCumulative = playerCount == 3 ? cumulative : null,
                 SanmaThisGame = playerCount == 3 ? ledger?.CurrentGamePoints(deltaScore) : null,
@@ -1517,6 +1587,8 @@ public partial class MainWindow : Window
                 _ => "score"
             },
             FrierenFourNumberMode = _settings.FrierenFourShowCumulative ? "cumulative" : "score",
+            CardNames = _settings.CardNames, TeamFont = _settings.TeamFont, AvatarScale = _settings.AvatarScale,
+            AvatarOffsetX = _settings.AvatarOffsetX, AvatarOffsetY = _settings.AvatarOffsetY,
             SanmaPlayerGap = _settings.SanmaPlayerGap
         };
 

@@ -85,6 +85,11 @@ public sealed record ObsOverlayState(
     public string VerticalNumberMode { get; init; } = "totalPoints";
     public string SanmaNumberMode { get; init; } = "score";
     public string FrierenFourNumberMode { get; init; } = "score";
+    public int CardNames { get; init; }
+    public int TeamFont { get; init; }
+    public int AvatarScale { get; init; }
+    public int AvatarOffsetX { get; init; }
+    public int AvatarOffsetY { get; init; }
     public int SanmaPlayerGap { get; init; } = 16;
 }
 

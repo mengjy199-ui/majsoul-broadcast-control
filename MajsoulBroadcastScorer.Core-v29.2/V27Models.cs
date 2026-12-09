@@ -103,6 +103,28 @@ public sealed class V27Settings
     public string MatchText { get; set; } = "当前回战";
     public string AccountName { get; set; } = string.Empty;
     public string ContestId { get; set; } = string.Empty;
+    public bool? UseDeltaCards { get; set; }
+    public string EventFrame { get; set; } = "";
+    public int CardNames { get; set; }
+    public int TeamFont { get; set; } = 22;
+    public int AvatarScale { get; set; } = 78;
+    public int AvatarOffsetX { get; set; }
+    public int AvatarOffsetY { get; set; }
+
+    public void MigrateCards()
+    {
+        if (UseDeltaCards.HasValue) return;
+        UseDeltaCards = OverlayStyle is OverlayLayoutStyle.FrierenVerticalAvatar or OverlayLayoutStyle.FrierenSanma;
+        EventFrame = UseDeltaCards.Value ? "frieren" : "mint";
+        CardNames = OverlayStyle is OverlayLayoutStyle.TeamMode or OverlayLayoutStyle.FrierenSanma ? 2
+            : OverlayStyle == OverlayLayoutStyle.VerticalMatch && VerticalName == VerticalNameContent.TeamName ? 1 : 0;
+        if (OverlayStyle != OverlayLayoutStyle.VerticalMatch) VerticalNumber = VerticalNumberContent.CalculationPoints;
+        if (OverlayStyle != OverlayLayoutStyle.FrierenSanma) SanmaPlayerGap = 0;
+    }
+
+    public OverlayLayoutStyle CardStyle(int count) => count == 3 ? OverlayLayoutStyle.FrierenSanma
+        : UseDeltaCards == true ? OverlayLayoutStyle.FrierenVerticalAvatar : OverlayLayoutStyle.VerticalMatch;
+
     public OverlayLayoutStyle OverlayStyle { get; set; } = OverlayLayoutStyle.HorizontalPlayers;
     public VerticalNameContent VerticalName { get; set; } = VerticalNameContent.TeamName;
     public VerticalNumberContent VerticalNumber { get; set; } = VerticalNumberContent.CurrentScore;

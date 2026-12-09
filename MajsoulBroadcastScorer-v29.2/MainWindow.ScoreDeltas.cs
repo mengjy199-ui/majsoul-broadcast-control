@@ -112,7 +112,7 @@ public partial class MainWindow
         var playerCount = ScoreDeltaPlayerCount(_stylePublication.PublishedStyle);
         var sanmaStyle = playerCount == 3;
         ScoreDeltaDisplayControls.Visibility = playerCount > 0 ? Visibility.Visible : Visibility.Collapsed;
-        SanmaGapControls.Visibility = sanmaStyle ? Visibility.Visible : Visibility.Collapsed;
+
         SanmaThisGameButton.Visibility = sanmaStyle ? Visibility.Visible : Visibility.Collapsed;
         var legacyTotals = playerCount == 0 && display.Players.Count == 4;
         ShowTotalCheckBox.Visibility = legacyTotals ? Visibility.Visible : Visibility.Collapsed;
@@ -148,15 +148,7 @@ public partial class MainWindow
         SaveRefresh();
     }
 
-    private void SanmaGap_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (_updatingUi || SanmaGapValue is null)
-            return;
-        _settings.SanmaPlayerGap = (int)Math.Round(e.NewValue);
-        SanmaGapValue.Text = $"{_settings.SanmaPlayerGap} px";
-        _sanmaGapChanged = true;
-        UpdateObs(_reducer.Current);
-    }
+
 
     private void SanmaGap_Commit(object sender, RoutedEventArgs e)
     {

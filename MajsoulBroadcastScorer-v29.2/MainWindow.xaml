@@ -86,7 +86,7 @@
           </ComboBox>
           <TextBlock Grid.Row="5" Text="头像框" VerticalAlignment="Center"/>
           <ComboBox Grid.Row="5" Grid.Column="1" SelectedValuePath="Content" SelectedValue="{Binding AvatarFrameMode, UpdateSourceTrigger=PropertyChanged}">
-            <ComboBoxItem Content="默认边框"/><ComboBoxItem Content="自定义头像框"/><ComboBoxItem Content="隐藏头像框"/>
+            <ComboBoxItem Content="跟随赛事头像框"/><ComboBoxItem Content="自定义头像框"/><ComboBoxItem Content="隐藏头像框"/>
           </ComboBox>
           <TextBlock Grid.Row="5" Grid.Column="2" Text="{Binding AvatarFrameStatus}" VerticalAlignment="Center" Margin="5"/>
           <Button Grid.Row="5" Grid.Column="3" Content="上传头像框" Click="UploadAvatarFrame_Click"/>
@@ -153,14 +153,28 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="92"/><ColumnDefinition Width="270"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <TextBlock Text="OBS 样式" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
             <ComboBox x:Name="OverlayStyleComboBox" Grid.Column="1" SelectedValuePath="Content" SelectionChanged="OverlayStyle_Changed" AutomationProperties.Name="OBS 样式">
-              <ComboBoxItem Content="竖排头像"/><ComboBoxItem Content="竖排头像·芙莉莲（四人）"/>
-              <ComboBoxItem Content="竖排头像‧芙莉莲‧三人南"/><ComboBoxItem Content="竖排头像·赛事展示"/>
-              <ComboBoxItem Content="队伍模式"/><ComboBoxItem Content="分差与逆转"/>
+              <ComboBoxItem Content="选手卡"/><ComboBoxItem Content="逆转分析"/>
             </ComboBox>
             <TextBlock x:Name="OverlayStyleStatusText" Grid.Column="2" Margin="20,0,0,0" FontSize="12" Foreground="{StaticResource AppMutedTextBrush}" VerticalAlignment="Center" TextWrapping="Wrap"/>
           </Grid>
         </Border>
 
+        <StackPanel>
+          <WrapPanel><Image Name="FrameThumbnail" Width="48" Height="48"/><Button Content="更换赛事头像框" Click="EventFrame_Click"/><TextBlock Name="FrameExceptions" VerticalAlignment="Center"/><Button Name="FollowFrameButton" Content="全员使用赛事框" Click="FollowFrame_Click"/></WrapPanel>
+          <Expander Header="排版与计分设置" Margin="4,8"><StackPanel>
+            <WrapPanel><TextBlock Text="计分规则" VerticalAlignment="Center"/>
+              <ComboBox Name="CardRule" SelectionChanged="CardOptions_Changed"><ComboBoxItem Content="得失分"/><ComboBoxItem Content="精算点"/></ComboBox>
+              <TextBlock Text="名称" VerticalAlignment="Center"/>
+              <ComboBox Name="CardNames" SelectionChanged="CardOptions_Changed"><ComboBoxItem Content="选手姓名"/><ComboBoxItem Content="队伍名称"/><ComboBoxItem Content="姓名＋头像下方队名"/></ComboBox>
+              <Button Content="薄荷框" Tag="mint" Click="EventFrame_Click"/><Button Content="芙莉莲框" Tag="frieren" Click="EventFrame_Click"/></WrapPanel>
+            <UniformGrid Columns="2">
+              <TextBlock Text="队名字号"/><Slider Name="TeamFont" Minimum="12" Maximum="32" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="CardLayout_Changed" PreviewMouseLeftButtonUp="SanmaGap_Commit" LostKeyboardFocus="SanmaGap_Commit" KeyUp="SanmaGap_Commit"/>
+              <TextBlock Text="头像大小（%）"/><Slider Name="AvatarScale" Minimum="50" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="CardLayout_Changed" PreviewMouseLeftButtonUp="SanmaGap_Commit" LostKeyboardFocus="SanmaGap_Commit" KeyUp="SanmaGap_Commit"/>
+              <TextBlock Text="头像水平偏移（%）"/><Slider Name="AvatarOffsetX" Minimum="-25" Maximum="25" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="CardLayout_Changed" PreviewMouseLeftButtonUp="SanmaGap_Commit" LostKeyboardFocus="SanmaGap_Commit" KeyUp="SanmaGap_Commit"/>
+              <TextBlock Text="头像垂直偏移（%）"/><Slider Name="AvatarOffsetY" Minimum="-25" Maximum="25" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="CardLayout_Changed" PreviewMouseLeftButtonUp="SanmaGap_Commit" LostKeyboardFocus="SanmaGap_Commit" KeyUp="SanmaGap_Commit"/>
+              <TextBlock Text="选手间距"/><Slider Name="CardGap" Minimum="0" Maximum="64" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="CardLayout_Changed" PreviewMouseLeftButtonUp="SanmaGap_Commit" LostKeyboardFocus="SanmaGap_Commit" KeyUp="SanmaGap_Commit"/>
+            </UniformGrid></StackPanel></Expander>
+        </StackPanel>
         <Border x:Name="ScoreDeltaDisplayControls" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}"
                 BorderThickness="1" CornerRadius="10" Padding="18,12" Margin="0,0,0,14" Visibility="Collapsed">
           <StackPanel>
@@ -170,23 +184,15 @@
               <Button x:Name="CumulativeScoreDeltaButton" Content="累计得失分" Click="ScoreDeltaDisplay_Click" Margin="8,3,12,3"/>
               <TextBlock x:Name="ScoreDeltaStatusText" VerticalAlignment="Center" Foreground="{StaticResource AppMutedTextBrush}"/>
             </WrapPanel>
-            <Grid x:Name="SanmaGapControls" Margin="3,8,3,0" HorizontalAlignment="Left">
-              <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="180"/><ColumnDefinition Width="52"/></Grid.ColumnDefinitions>
-              <TextBlock Text="选手间距" VerticalAlignment="Center"/>
-              <Slider x:Name="SanmaGapSlider" Grid.Column="1" Margin="10,0" VerticalAlignment="Center" Minimum="0" Maximum="64"
-                      TickFrequency="1" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"
-                      AutomationProperties.Name="选手间距（像素）" ValueChanged="SanmaGap_Changed"
-                      PreviewMouseLeftButtonUp="SanmaGap_Commit" LostKeyboardFocus="SanmaGap_Commit" KeyUp="SanmaGap_Commit"/>
-              <TextBlock x:Name="SanmaGapValue" Grid.Column="2" VerticalAlignment="Center"/>
-            </Grid>
+
           </StackPanel>
         </Border>
 
         <GroupBox x:Name="VerticalMatchSettingsGroup" Header="赛事展示内容" Margin="0,0,0,14" Padding="18,14">
           <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition Width="*"/><ColumnDefinition Width="100"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <TextBlock Text="名称内容" VerticalAlignment="Center"/>
-            <ComboBox x:Name="VerticalNameComboBox" Grid.Column="1" SelectedValuePath="Content" SelectionChanged="VerticalContent_Changed">
+            <TextBlock Visibility="Collapsed" Text="名称内容" VerticalAlignment="Center"/>
+            <ComboBox x:Name="VerticalNameComboBox" Visibility="Collapsed" Grid.Column="1" SelectedValuePath="Content" SelectionChanged="VerticalContent_Changed">
               <ComboBoxItem Content="所属队伍"/><ComboBoxItem Content="选手姓名"/>
             </ComboBox>
             <TextBlock Grid.Column="2" Text="数值内容" VerticalAlignment="Center" Margin="20,0,0,0"/>

@@ -188,6 +188,11 @@ public static class ObsOverlayPage
       color: #e5f6ed; font: 800 22px/29px "Microsoft YaHei UI", sans-serif; text-shadow: 0 2px 4px #00111e; }
     #stage.frieren-sanma .divider-effects { display: none; }
 
+    #stage.universal #players { top: var(--cards-top); height: auto; grid-template-rows: repeat(var(--cards), var(--card-height)); row-gap: var(--card-gap); }
+    #stage.universal .team { display: none; }
+    #stage.universal.with-team .team { display: block; position: absolute; left: 0; top: 148px; width: 166px; height: 37px; text-align: center; white-space: nowrap; overflow: hidden; color: white; font: bold var(--team-font)/1.1 "Microsoft YaHei UI", sans-serif; text-shadow: 0 1px 3px black; }
+    #stage.universal .avatar { width: var(--avatar-size); height: var(--avatar-size); left: var(--avatar-left); top: var(--avatar-top); }
+    #stage.universal .avatar-shell::before, #stage.universal .avatar-orbit { display: none !important; }
     @keyframes art-orbit-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     @keyframes art-star-glow { 0%, 100% { transform: scale(.85); opacity: .2; } 50% { transform: scale(1.3); opacity: .5; } }
     @keyframes art-line-sweep {
@@ -369,7 +374,8 @@ public static class ObsOverlayPage
 
     function applyAvatarFrame(frame, shell, player) {
       const mode = player && player.avatarFrameMode || 'default';
-      const hasCustom = mode === 'custom' && player && player.hasAvatarFrame;
+      const hasCustom = (mode === 'custom' || mode === 'mint') && player && player.hasAvatarFrame;
+      frame.style.maskImage = mode === 'mint' ? 'radial-gradient(circle closest-side, transparent 74%, black 76%)' : '';
       applyAsset(frame, hasCustom, `/asset/avatar-frame-${player ? player.seat : 0}`, player && player.avatarFrameVersion);
       if (shell) {
         shell.classList.toggle('frame-hidden', mode !== 'default');
@@ -676,6 +682,20 @@ public static class ObsOverlayPage
         stage.classList.toggle('frieren-sanma', sanmaMode);
         if (sanmaMode)
           stage.style.setProperty('--sanma-gap', `${Math.max(0, Math.min(64, Number(state.sanmaPlayerGap ?? 16)))}px`);
+        const universal = state.cardNames != null && (frierenMode || matchMode);
+        stage.classList.toggle('universal', universal);
+        stage.classList.toggle('with-team', universal && state.cardNames === 2);
+        const seats = state.players.length || 4;
+        const height = state.cardNames === 2 ? 186 : 150;
+        const gap = Number(state.sanmaPlayerGap || 0);
+        stage.style.setProperty('--cards', seats);
+        stage.style.setProperty('--card-height', height + 'px');
+        stage.style.setProperty('--card-gap', gap + 'px');
+        stage.style.setProperty('--cards-top', Math.min(seats === 3 ? 250 : 300, 1060 - seats * height - (seats - 1) * gap) + 'px');
+        stage.style.setProperty('--team-font', state.teamFont + 'px');
+        stage.style.setProperty('--avatar-size', state.avatarScale + '%');
+        stage.style.setProperty('--avatar-left', ((100 - state.avatarScale) / 2 + state.avatarOffsetX) + '%');
+        stage.style.setProperty('--avatar-top', ((100 - state.avatarScale) / 2 + state.avatarOffsetY) + '%');
         stage.classList.toggle('team-mode', teamMode);
         stage.classList.toggle('gap-conditions', gapConditions);
         applyAsset(leftBoard, state.hasLeftBoard, '/asset/left-board', state.leftBoardVersion);
@@ -698,7 +718,7 @@ public static class ObsOverlayPage
           nodes.root.classList.toggle('riichi', player.riichi === true);
           nodes.wind.textContent = player.wind || '?';
           nodes.wind.classList.toggle('east', player.wind === '东');
-          if (matchMode && state.verticalNameMode === 'teamName')
+          if (universal ? state.cardNames === 1 : matchMode && state.verticalNameMode === 'teamName')
             fitName(nodes.name, player.teamName || '暂无队伍');
           else
             fitName(nodes.name, player.nickname);
@@ -714,7 +734,7 @@ public static class ObsOverlayPage
             nodes.lastTotal = null;
             fitTotal(nodes.total, nodes.totalValue);
             applyAsset(nodes.avatar, player.hasAvatar && !player.transparentAvatar, `/asset/avatar-${i}`, player.avatarVersion);
-            applyAvatarFrame(nodes.avatarFrame, nodes.avatarShell, { ...player, avatarFrameMode: 'default', hasAvatarFrame: false });
+            applyAvatarFrame(nodes.avatarFrame, nodes.avatarShell, player);
             continue;
           }
           nodes.lastScore = transitionNumber(
