@@ -20,9 +20,12 @@ public sealed class OverlayPageTests
         Assert.Contains("/asset/sixiang-portrait-${seat}", render);
         Assert.DoesNotContain("player.hasAvatar", render);
         Assert.DoesNotContain("/asset/avatar-", render);
-        Assert.Contains("image.style.objectPosition", render);
-        Assert.Contains("image.style.transform = ", render);
-        Assert.Contains("image.style.transformOrigin", render);
+        Assert.DoesNotContain("image.style.objectPosition", render);
+        Assert.Contains("transform-origin: 0 0", html);
+        Assert.Contains("image.naturalWidth / image.naturalHeight >= 266 / 166", html);
+        Assert.Contains("image.style.width = wide ? 'auto' : '100%'", html);
+        Assert.Contains("image.style.height = wide ? '100%' : 'auto'", html);
+        Assert.Contains("scale(${scale}) translate(${-50 + offsetX}%, ${-50 + offsetY}%)", render);
         Assert.Contains("minimumFractionDigits: 1, maximumFractionDigits: 1", html);
     }
 

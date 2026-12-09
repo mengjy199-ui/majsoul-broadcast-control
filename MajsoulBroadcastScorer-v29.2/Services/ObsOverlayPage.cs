@@ -213,7 +213,10 @@ public static class ObsOverlayPage
       position: relative; width: 100%; height: 100%; overflow: hidden; background: #071232;
       clip-path: polygon(0 0, calc(100% - 23px) 0, 100% 23px, 100% 100%, 23px 100%, 0 calc(100% - 23px));
     }
-    #sixiang-list .lp-portrait { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 30% 22%; opacity: 0; transition: opacity 180ms ease; }
+    #sixiang-list .lp-portrait {
+      position: absolute; left: 50%; top: 50%; max-width: none; max-height: none;
+      transform-origin: 0 0; opacity: 0; transition: opacity 180ms ease;
+    }
     #sixiang-list .lp-portrait.loaded[data-visible="true"] { opacity: 1; }
     #sixiang-list .lp-portrait:not([data-visible="true"]) + .lp-scrim { opacity: 0; }
     #sixiang-list .lp-scrim {
@@ -743,7 +746,13 @@ public static class ObsOverlayPage
           </div>
         </div>`;
       const image = card.querySelector('img');
-      image.addEventListener('load', () => image.classList.toggle('loaded', image.hasAttribute('src')));
+      image.addEventListener('load', () => {
+        if (!image.hasAttribute('src') || !image.naturalHeight) return;
+        const wide = image.naturalWidth / image.naturalHeight >= 266 / 166;
+        image.style.width = wide ? 'auto' : '100%';
+        image.style.height = wide ? '100%' : 'auto';
+        image.classList.add('loaded');
+      });
       image.addEventListener('error', () => image.classList.remove('loaded'));
       sixiangList.append(card);
       return { card, image, name: card.querySelector('.lp-name'), wind: card.querySelector('.lp-wind'),
@@ -801,11 +810,9 @@ public static class ObsOverlayPage
         const image = slot.image;
         const portrait = player.sixiangPortrait;
         const scale = Number.isFinite(portrait?.scale) ? portrait.scale : 1;
-        const posX = Number.isFinite(portrait?.posX) ? portrait.posX : 30;
-        const posY = Number.isFinite(portrait?.posY) ? portrait.posY : 22;
-        image.style.objectPosition = `${posX}% ${posY}%`;
-        image.style.transform = `scale(${scale})`;
-        image.style.transformOrigin = `${posX}% ${posY}%`;
+        const offsetX = Number.isFinite(portrait?.posX) ? portrait.posX : 0;
+        const offsetY = Number.isFinite(portrait?.posY) ? portrait.posY : 0;
+        image.style.transform = `scale(${scale}) translate(${-50 + offsetX}%, ${-50 + offsetY}%)`;
         image.dataset.visible = String(portrait?.hasImage === true);
         if (portrait?.hasImage) {
           const source = `/asset/sixiang-portrait-${seat}?v=${portrait.version || 0}`;

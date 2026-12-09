@@ -297,7 +297,7 @@
                       <TextBlock DockPanel.Dock="Right" Text="{Binding Portrait.ScaleText}"/>
                       <TextBlock Text="缩放" Foreground="{StaticResource AppMutedTextBrush}"/>
                     </DockPanel>
-                    <Slider Minimum="0.6" Maximum="2.5" TickFrequency="0.02" IsSnapToTickEnabled="True"
+                    <Slider Minimum="0.5" Maximum="6" TickFrequency="0.05" SmallChange="0.05" IsSnapToTickEnabled="True"
                             IsMoveToPointEnabled="True" Value="{Binding Portrait.Scale, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                             AutomationProperties.Name="{Binding SeatLabel, StringFormat={}{0} 立绘缩放}"
                             PreviewMouseLeftButtonUp="SixiangPortrait_Commit" LostKeyboardFocus="SixiangPortrait_Commit" KeyUp="SixiangPortrait_Commit"/>
@@ -305,7 +305,7 @@
                       <TextBlock DockPanel.Dock="Right" Text="{Binding Portrait.PosXText}"/>
                       <TextBlock Text="水平 X" Foreground="{StaticResource AppMutedTextBrush}"/>
                     </DockPanel>
-                    <Slider Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                    <Slider Minimum="-80" Maximum="80" TickFrequency="0.5" SmallChange="0.5" IsSnapToTickEnabled="True"
                             IsMoveToPointEnabled="True" Value="{Binding Portrait.PosX, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                             AutomationProperties.Name="{Binding SeatLabel, StringFormat={}{0} 立绘水平 X}"
                             PreviewMouseLeftButtonUp="SixiangPortrait_Commit" LostKeyboardFocus="SixiangPortrait_Commit" KeyUp="SixiangPortrait_Commit"/>
@@ -313,7 +313,7 @@
                       <TextBlock DockPanel.Dock="Right" Text="{Binding Portrait.PosYText}"/>
                       <TextBlock Text="垂直 Y" Foreground="{StaticResource AppMutedTextBrush}"/>
                     </DockPanel>
-                    <Slider Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                    <Slider Minimum="-80" Maximum="80" TickFrequency="0.5" SmallChange="0.5" IsSnapToTickEnabled="True"
                             IsMoveToPointEnabled="True" Value="{Binding Portrait.PosY, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                             AutomationProperties.Name="{Binding SeatLabel, StringFormat={}{0} 立绘垂直 Y}"
                             PreviewMouseLeftButtonUp="SixiangPortrait_Commit" LostKeyboardFocus="SixiangPortrait_Commit" KeyUp="SixiangPortrait_Commit"/>

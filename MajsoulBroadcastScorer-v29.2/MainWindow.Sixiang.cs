@@ -5,6 +5,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using MajsoulBroadcastScorer.Core.V27;
 using MajsoulBroadcastScorer.V27.Services;
 
@@ -54,6 +55,12 @@ public partial class MainWindow
         var version = VersionOf(path);
         if (portrait.PreviewPath != path || portrait.PreviewVersion != version)
             portrait.SetPreview(path, version, path is null ? null : LoadBitmap(path, 192));
+        if (settings.UsesLegacyFocus)
+        {
+            var aspect = portrait.Preview is BitmapSource { PixelHeight: > 0 } image
+                ? (double)image.PixelWidth / image.PixelHeight : 0.0;
+            settings.ConvertLegacyFocus(aspect);
+        }
         portrait.SetTransform(settings);
     }
 
@@ -263,8 +270,11 @@ public sealed class SixiangPortraitEditor : INotifyPropertyChanged
     public double PosX { get => _transform.PosX; set => SetValue(nameof(PosX), value); }
     public double PosY { get => _transform.PosY; set => SetValue(nameof(PosY), value); }
     public string ScaleText => Scale.ToString("0.00", CultureInfo.InvariantCulture) + "x";
-    public string PosXText => $"{PosX:0}%";
-    public string PosYText => $"{PosY:0}%";
+    public string PosXText => FormatOffset(PosX);
+    public string PosYText => FormatOffset(PosY);
+
+    private static string FormatOffset(double value) =>
+        value.ToString("+0.#;-0.#;0", CultureInfo.InvariantCulture) + "%";
 
     internal void ShowFor(bool visible)
     {
