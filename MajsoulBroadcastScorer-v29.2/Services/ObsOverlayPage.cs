@@ -193,6 +193,64 @@ public static class ObsOverlayPage
     #stage.universal.with-team .team { display: block; position: absolute; left: 0; top: 148px; width: 166px; height: 37px; text-align: center; white-space: nowrap; overflow: hidden; color: white; font: bold var(--team-font)/1.1 "Microsoft YaHei UI", sans-serif; text-shadow: 0 1px 3px black; }
     #stage.universal .avatar { width: var(--avatar-size); height: var(--avatar-size); left: var(--avatar-left); top: var(--avatar-top); }
     #stage.universal .avatar-shell::before, #stage.universal .avatar-orbit { display: none !important; }
+    #sixiang-cards { display: none; }
+    #stage.sixiang #left-board, #stage.sixiang #logo, #stage.sixiang #titles,
+    #stage.sixiang #bottom-left, #stage.sixiang #players, #stage.sixiang #gap-panel { display: none !important; }
+    #stage.sixiang #sixiang-cards {
+      display: block; position: absolute; left: 0; top: 0; width: 292px; height: 1080px; padding-top: 178px;
+    }
+    #sixiang-list {
+      width: 292px; height: 902px; padding: 10px 12px 18px;
+      display: flex; flex-direction: column; justify-content: space-evenly;
+    }
+    #sixiang-list .lp-card {
+      position: relative; width: 100%; height: 168px; padding: 1px;
+      background: rgba(223, 192, 115, 0.34);
+      clip-path: polygon(0 0, calc(100% - 24px) 0, 100% 24px, 100% 100%, 24px 100%, 0 calc(100% - 24px));
+      filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.52));
+    }
+    #sixiang-list .lp-card-inner {
+      position: relative; width: 100%; height: 100%; overflow: hidden; background: #071232;
+      clip-path: polygon(0 0, calc(100% - 23px) 0, 100% 23px, 100% 100%, 23px 100%, 0 calc(100% - 23px));
+    }
+    #sixiang-list .lp-portrait { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 30% 22%; opacity: 0; transition: opacity 180ms ease; }
+    #sixiang-list .lp-portrait.loaded[data-visible="true"] { opacity: 1; }
+    #sixiang-list .lp-portrait:not([data-visible="true"]) + .lp-scrim { opacity: 0; }
+    #sixiang-list .lp-scrim {
+      position: absolute; inset: 0;
+      background: linear-gradient(252deg, rgba(4, 9, 24, 0.86) 0%, rgba(5, 11, 28, 0.78) 32%,
+        rgba(6, 13, 34, 0.44) 52%, rgba(6, 13, 34, 0.08) 70%, transparent 84%),
+        radial-gradient(ellipse 85% 110% at 96% 68%, rgba(3, 7, 20, 0.72) 0%, rgba(4, 10, 26, 0.36) 46%, transparent 76%);
+    }
+    #sixiang-list .lp-wind {
+      position: absolute; top: 0; left: 10px; z-index: 2; width: 30px; height: 38px; padding-bottom: 5px;
+      display: grid; place-items: center;
+      font: 900 17px "Source Han Serif SC", "Noto Serif SC", "Songti SC", "STSong", serif;
+      background: linear-gradient(180deg, #16378c 0%, #0d225e 100%); color: #fff4cf;
+      clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 80%, 0 100%);
+      filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
+    }
+    #sixiang-list .lp-wind.east { background: linear-gradient(180deg, #ebd082 0%, #c19236 100%); color: #0b132b; }
+    #sixiang-list .lp-info {
+      position: relative; height: 100%; padding: 14px 14px 14px 12px; display: flex; flex-direction: column;
+      justify-content: center; align-items: flex-end; text-align: right; gap: 10px;
+    }
+    #sixiang-list .lp-name {
+      max-width: 78%; font-size: 23px; font-weight: 800; letter-spacing: .4px; color: #fff; line-height: 1.2;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-shadow: 0 2px 12px rgba(0,0,0,.92);
+    }
+    #sixiang-list .lp-primary {
+      color: #a8c7f5; font: 800 32px/1 "SF Pro Display", "DIN Alternate", Bahnschrift, "Segoe UI", sans-serif;
+      letter-spacing: .4px; font-variant-numeric: tabular-nums; text-shadow: 0 2px 12px rgba(0,0,0,.85);
+    }
+    #sixiang-list .lp-primary.gold { color: #fff4cf; }
+    #sixiang-list .lp-unit { font-size: 14px; font-weight: 700; opacity: .78; margin-left: 3px; }
+    #sixiang-list .lp-secondary {
+      display: flex; gap: 4px; font-size: 13.5px; font-weight: 600; color: rgba(206,222,248,.72);
+      letter-spacing: .3px; font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: 0 1px 6px rgba(0,0,0,.8);
+    }
+    #sixiang-list .lp-secondary[hidden] { display: none; }
+    #sixiang-list .lp-secondary .lp-value { color: rgba(223,192,115,.94); }
     @keyframes art-orbit-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     @keyframes art-star-glow { 0%, 100% { transform: scale(.85); opacity: .2; } 50% { transform: scale(1.3); opacity: .5; } }
     @keyframes art-line-sweep {
@@ -220,6 +278,7 @@ public static class ObsOverlayPage
     <img id="bottom-left" alt="">
     <section id="players"></section>
     <section id="gap-panel"></section>
+    <section id="sixiang-cards"><div id="sixiang-list"></div></section>
   </main>
   <script>
     const stage = document.getElementById('stage');
@@ -658,6 +717,99 @@ public static class ObsOverlayPage
 
     let lastRevision = -1;
 
+    const sixiangModes = {
+      GamePoints: { value: player => player.sixiangGamePoints, label: '本场', unit: 'pt' },
+      TotalPoints: { value: player => player.sixiangTotalPoints, label: '累计', unit: 'pt' },
+      Score: { value: player => player.score, label: '点棒' },
+      GameDelta: { value: player => (player.score - 25000) / 1000, label: '本场' },
+      TotalDelta: { value: player => player.frierenFourCumulative, label: '累计' }
+    };
+    const sixiangCards = [];
+    const sixiangList = document.getElementById('sixiang-list');
+
+    function createSixiangCard() {
+      const card = document.createElement('article');
+      card.className = 'lp-card';
+      card.innerHTML = `
+        <div class="lp-card-inner">
+          <img class="lp-portrait" alt=""><div class="lp-scrim"></div><div class="lp-wind"></div>
+          <div class="lp-info">
+            <div class="lp-name"></div>
+            <div class="lp-primary"><span class="lp-value"></span><span class="lp-unit"></span></div>
+            <div class="lp-secondary"><span class="lp-label"></span><span class="lp-value"></span></div>
+          </div>
+        </div>`;
+      const image = card.querySelector('img');
+      image.addEventListener('load', () => image.classList.toggle('loaded', image.hasAttribute('src')));
+      image.addEventListener('error', () => image.classList.remove('loaded'));
+      sixiangList.append(card);
+      return { card, image, name: card.querySelector('.lp-name'), wind: card.querySelector('.lp-wind'),
+        main: { node: card.querySelector('.lp-primary') }, sub: { node: card.querySelector('.lp-secondary') } };
+    }
+
+    function updateSixiangNumber(row, mode, player) {
+      const spec = sixiangModes[mode];
+      const value = spec?.value(player);
+      const target = Number.isFinite(value) ? value : null;
+      if (row.mode === mode && row.target === target) return;
+      cancelAnimationFrame(row.frame);
+      const from = row.mode === mode ? row.current : null;
+      row.mode = mode;
+      row.target = target;
+      row.node.hidden = !spec;
+      if (!spec) {
+        row.current = null;
+        return;
+      }
+      const label = row.node.querySelector('.lp-label');
+      if (label) label.textContent = spec.label;
+      const unit = row.node.querySelector('.lp-unit');
+      if (unit) unit.textContent = target === null ? '' : spec.unit || '';
+      const content = row.node.querySelector('.lp-value');
+      row.node.classList.toggle('gold', mode === 'Score' || target > 0);
+      const show = number => {
+        row.current = number;
+        content.textContent = number === null ? '—'
+          : (mode === 'Score' ? String(Math.round(number)) : scoreDeltaFormat.format(number))
+            + (!unit && spec.unit ? ' ' + spec.unit : '');
+      };
+      if (from == null || target === null || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        show(target);
+        return;
+      }
+      const start = performance.now();
+      const tick = now => {
+        const progress = Math.min(1, (now - start) / 500);
+        show(from + (target - from) * (1 - (1 - progress) ** 3));
+        if (progress < 1) row.frame = requestAnimationFrame(tick);
+      };
+      row.frame = requestAnimationFrame(tick);
+    }
+
+    function renderSixiang(state) {
+      const players = state.players.length === 4 ? state.players : [];
+      for (let seat = 0; seat < 4; seat++) {
+        const slot = sixiangCards[seat] ??= createSixiangCard();
+        const player = players.find(player => player.seat === seat);
+        slot.card.hidden = !player;
+        if (!player) continue;
+        slot.name.textContent = player.nickname || '待定选手';
+        slot.wind.textContent = player.wind === '东' ? '東' : player.wind;
+        slot.wind.classList.toggle('east', player.wind === '东' || player.wind === '東');
+        const image = slot.image;
+        image.dataset.visible = String(player.hasAvatar && !player.transparentAvatar);
+        if (image.dataset.visible === 'true') {
+          const source = `/asset/avatar-${seat}?v=${player.avatarVersion || 0}`;
+          if (image.getAttribute('src') !== source) {
+            image.classList.remove('loaded');
+            image.src = source;
+          }
+        }
+        updateSixiangNumber(slot.main, state.sixiangPrimary || 'GamePoints', player);
+        updateSixiangNumber(slot.sub, state.sixiangSecondary || 'TotalPoints', player);
+      }
+    }
+
     async function refresh() {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 2000);
@@ -669,6 +821,12 @@ public static class ObsOverlayPage
         const revision = Number(state.revision || 0);
         if (revision === lastRevision) return;
         lastRevision = revision;
+        const sixiang = state.layoutStyle === 'sixiangCards';
+        stage.classList.toggle('sixiang', sixiang);
+        if (sixiang) {
+          renderSixiang(state);
+          return;
+        }
         const teamMode = state.layoutStyle === 'teamMode';
         const sanmaMode = state.layoutStyle === 'frierenSanma';
         const frierenMode = state.layoutStyle === 'frierenVerticalAvatar' || sanmaMode;

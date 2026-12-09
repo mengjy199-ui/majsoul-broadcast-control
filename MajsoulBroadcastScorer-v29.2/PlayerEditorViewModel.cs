@@ -42,6 +42,13 @@ public sealed class PlayerEditorViewModel : INotifyPropertyChanged
     public string ScoreDisplay => int.TryParse(_score, out var score)
         ? score.ToString("N0", System.Globalization.CultureInfo.InvariantCulture) : _score;
     public string Wind { get => _wind; set => Set(ref _wind, value); }
+    private string _sixiangPrior = "";
+    private Visibility _sixiangPriorVisibility = Visibility.Collapsed;
+    private bool _canEditSixiangPrior;
+
+    public string SixiangPrior { get => _sixiangPrior; set => Set(ref _sixiangPrior, value); }
+    public Visibility SixiangPriorVisibility { get => _sixiangPriorVisibility; set => Set(ref _sixiangPriorVisibility, value); }
+    public bool CanEditSixiangPrior { get => _canEditSixiangPrior; set => Set(ref _canEditSixiangPrior, value); }
     public string Total { get => _total; set => Set(ref _total, value); }
     public string TotalLabel { get => _totalLabel; set => Set(ref _totalLabel, value); }
     public Visibility TotalVisibility { get => _totalVisibility; set => Set(ref _totalVisibility, value); }

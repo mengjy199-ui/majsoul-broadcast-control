@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace MajsoulBroadcastScorer.Core.V27;
 
-public sealed class ScoreDeltaLedger(string path, int playerCount)
+public sealed class ScoreDeltaLedger(string path, int playerCount, bool calculationPoints = false)
 {
     private readonly int _startingScore = playerCount switch
     {
@@ -29,7 +29,9 @@ public sealed class ScoreDeltaLedger(string path, int playerCount)
             !BroadcastApiProtocol.TryGetFinalScores(observe, out var scores))
             return false;
 
-        var deltas = observe.Players.ToDictionary(player => player.AccountId, player => scores[player.Seat] - _startingScore);
+        var points = calculationPoints ? ReversalConditionCalculator.CalculatePoints(scores) : null;
+        var deltas = observe.Players.ToDictionary(player => player.AccountId, player =>
+            points is null ? scores[player.Seat] - _startingScore : (int)(points[player.Seat] * 1000m));
         if (Results.TryGetValue(observe.GameUuid, out var existing))
         {
             if (deltas.All(item => existing.Deltas.TryGetValue(item.Key, out var old) && old == item.Value))

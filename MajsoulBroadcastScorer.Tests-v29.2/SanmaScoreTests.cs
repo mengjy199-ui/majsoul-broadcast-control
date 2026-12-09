@@ -26,6 +26,48 @@ public sealed class SanmaScoreTests
     }
 
     [Fact]
+    public void SixiangSettingsRoundTripWithLegacySelectionsAndPriorTotals()
+    {
+        var settings = new V27Settings { OverlayStyle = OverlayLayoutStyle.SixiangCards,
+            SixiangPrimary = SixiangNumber.TotalDelta, SixiangSecondary = SixiangNumber.Hidden, UseDeltaCards = true };
+        settings.Players[0].TotalPoints = 12.5m;
+        settings.SixiangPointAdjustments["contest"] = new() { [101] = 42.5m };
+        var restored = V27SettingsJson.Deserialize(V27SettingsJson.Serialize(settings));
+        Assert.Equal(OverlayLayoutStyle.SixiangCards, restored.OverlayStyle);
+        Assert.Equal(SixiangNumber.TotalDelta, restored.SixiangPrimary);
+        Assert.Equal(SixiangNumber.Hidden, restored.SixiangSecondary);
+        Assert.Equal(42.5m, restored.SixiangPointAdjustments["contest"][101]);
+        Assert.Equal(12.5m, restored.Players[0].TotalPoints);
+        Assert.True(restored.UseDeltaCards);
+        Assert.Equal(SixiangNumber.GamePoints, new V27Settings().SixiangPrimary);
+        Assert.Equal(SixiangNumber.TotalPoints, new V27Settings().SixiangSecondary);
+    }
+
+    [Fact]
+    public void SixiangLedgerRecordsOfficialFinalOnceAndCarriesPointsAcrossSeats()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(directory.FullName, "points.json");
+            var ledger = new ScoreDeltaLedger(path, 4, calculationPoints: true);
+            int[] scores = [35300, 30000, 20000, 14700];
+            var first = Game("first", [101, 102, 103, 104], scores);
+            Assert.False(ledger.Record("contest", Game("live", [101, 102, 103, 104], scores, ended: false)));
+            Assert.True(ledger.Record("contest", first));
+            ledger = new ScoreDeltaLedger(path, 4, calculationPoints: true);
+            Assert.False(ledger.Record("contest", first));
+            var points = ReversalConditionCalculator.CalculatePoints(scores);
+            Assert.Equal(points[0], ledger.Total("contest", 101, "next"));
+            Assert.Equal(0, ledger.Total("contest", 101, "first"));
+            var next = Game("next", [102, 103, 104, 101], scores);
+            Assert.True(ledger.Record("contest", next));
+            Assert.Equal(points[0] + points[3], ledger.Total("contest", 101, null));
+        }
+        finally { directory.Delete(true); }
+    }
+
+    [Fact]
     public void FinalDeltasFollowAccountsAcrossSeatChangesWithoutRecounting()
     {
         var directory = Directory.CreateTempSubdirectory();

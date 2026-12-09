@@ -153,13 +153,21 @@
             <Grid.ColumnDefinitions><ColumnDefinition Width="92"/><ColumnDefinition Width="270"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
             <TextBlock Text="OBS 样式" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
             <ComboBox x:Name="OverlayStyleComboBox" Grid.Column="1" SelectedValuePath="Content" SelectionChanged="OverlayStyle_Changed" AutomationProperties.Name="OBS 样式">
-              <ComboBoxItem Content="选手卡"/><ComboBoxItem Content="逆转分析"/>
+              <ComboBoxItem Content="选手卡"/><ComboBoxItem Content="逆转分析"/><ComboBoxItem Content="四象战·纯选手框"/>
             </ComboBox>
             <TextBlock x:Name="OverlayStyleStatusText" Grid.Column="2" Margin="20,0,0,0" FontSize="12" Foreground="{StaticResource AppMutedTextBrush}" VerticalAlignment="Center" TextWrapping="Wrap"/>
           </Grid>
         </Border>
 
-        <StackPanel>
+        <WrapPanel x:Name="SixiangControls" Margin="0,0,0,14" Visibility="Collapsed">
+          <TextBlock Text="主数值" VerticalAlignment="Center" Margin="0,0,8,0"/>
+          <ComboBox x:Name="SixiangPrimaryBox" Width="150" DisplayMemberPath="Value" SelectedValuePath="Key"
+                    SelectionChanged="SixiangNumbers_Changed" AutomationProperties.Name="四象战主数值"/>
+          <TextBlock Text="副数值" VerticalAlignment="Center" Margin="16,0,8,0"/>
+          <ComboBox x:Name="SixiangSecondaryBox" Width="160" DisplayMemberPath="Value" SelectedValuePath="Key"
+                    SelectionChanged="SixiangNumbers_Changed" AutomationProperties.Name="四象战副数值"/>
+        </WrapPanel>
+        <StackPanel x:Name="EventFrameControls">
           <WrapPanel><Image Name="FrameThumbnail" Width="48" Height="48"/><Button Content="更换赛事头像框" Click="EventFrame_Click"/><TextBlock Name="FrameExceptions" VerticalAlignment="Center"/><Button Name="FollowFrameButton" Content="全员使用赛事框" Click="FollowFrame_Click"/></WrapPanel>
           <Expander Header="排版与计分设置" Margin="4,8"><StackPanel>
             <WrapPanel><TextBlock Text="计分规则" VerticalAlignment="Center"/>
@@ -251,6 +259,12 @@
                   <TextBlock Text="持有点数" Foreground="{StaticResource AppMutedTextBrush}" FontSize="12"/>
                   <TextBlock Text="{Binding ScoreDisplay}" FontFamily="{StaticResource NumericFont}" FontSize="38" Margin="0,4,0,14"/>
                   <Border Height="1" Background="#2D3C4C" Margin="0,0,0,14"/>
+                  <StackPanel Visibility="{Binding SixiangPriorVisibility}">
+                    <TextBlock Text="此前累计精算点" Foreground="{StaticResource AppMutedTextBrush}" FontSize="12" Margin="0,0,0,8"/>
+                    <TextBox Text="{Binding SixiangPrior, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEditSixiangPrior}"
+                             FontSize="18" FontFamily="{StaticResource NumericFont}" Height="40" Margin="0,0,0,16"
+                             AutomationProperties.Name="此前累计精算点"/>
+                  </StackPanel>
                   <StackPanel Visibility="{Binding TotalVisibility}">
                     <TextBlock Text="{Binding TotalLabel}" Foreground="{StaticResource AppMutedTextBrush}" FontSize="12" Margin="0,0,0,8"/>
                     <TextBox Text="{Binding Total, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEditTotal}"

@@ -104,6 +104,7 @@ public partial class MainWindow
             candidate.SetScoreDeltaPriorAdjustment(key.PlayerCount, key.Contest, key.AccountId,
                 Math.Round(prior, 1) - draft.RecordedPrevious);
         }
+        ApplySixiangDrafts(candidate);
         return _settingsStore.SaveAsync(candidate);
     }
 

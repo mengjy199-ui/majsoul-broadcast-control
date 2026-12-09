@@ -5,6 +5,20 @@ namespace MajsoulBroadcastScorer.Tests.V27;
 public sealed class OverlayPageTests
 {
     [Fact]
+    public void SixiangUsesIsolatedCardsAndNeverReadsRiichiState()
+    {
+        var html = ObsOverlayPage.Html;
+        Assert.Contains("#stage.sixiang #bottom-left, #stage.sixiang #players", html);
+        Assert.Contains("width: 292px; height: 1080px; padding-top: 178px", html);
+        Assert.Contains("height: 902px; padding: 10px 12px 18px", html);
+        Assert.Contains("100% 24px", html);
+        var render = html.Split("function renderSixiang(")[1].Split("async function refresh(")[0];
+        Assert.DoesNotContain("riichi", render, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("player.seat === seat", render);
+        Assert.Contains("player.wind === '东' ? '東'", render);
+    }
+
+    [Fact]
     public void Overlay_HasFixedCanvasAndFourSeamlessCards()
     {
         Assert.Contains("width: 1920px", ObsOverlayPage.Html);
@@ -116,7 +130,8 @@ public sealed class OverlayPageTests
         Assert.Contains("function fitName", ObsOverlayPage.Html);
         Assert.Contains("size > 10", ObsOverlayPage.Html);
         Assert.Contains("fitName(nodes.name, player.nickname)", ObsOverlayPage.Html);
-        Assert.DoesNotContain("text-overflow: ellipsis", ObsOverlayPage.Html);
+        var legacyCss = ObsOverlayPage.Html.Split("    #sixiang-cards {")[0];
+        Assert.DoesNotContain("text-overflow: ellipsis", legacyCss);
     }
 
     [Fact]

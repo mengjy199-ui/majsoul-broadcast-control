@@ -29,6 +29,31 @@ public sealed class ObsOverlayServerTests
         Assert.Equal("score", preview.RootElement.GetProperty("verticalNumberMode").GetString());
     }
 
+    [Fact]
+    public async Task SixiangEndpointsExposeIndependentNumberSelectionsAndLiveValues()
+    {
+        var port = ReservePort();
+        using var server = new ObsOverlayServer(port);
+        server.Start();
+        var player = new ObsPlayerState(0, "东", "选手", "", 35300, 42.5m, 20.3m, 62.8m, true,
+            false, false, 0, "default", false, 0)
+        {
+            SixiangGamePoints = 20.3m, SixiangTotalPoints = 62.8m, FrierenFourCumulative = 12.3m
+        };
+        var state = State("sixiangCards") with { Players = [player], SixiangPrimary = "Score", SixiangSecondary = "TotalDelta" };
+        server.Update(state, state with { SixiangPrimary = "TotalPoints", SixiangSecondary = "Hidden" }, new Dictionary<string, string?>());
+        using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
+        using var live = JsonDocument.Parse(await client.GetStringAsync($"http://127.0.0.1:{port}/api/state"));
+        using var preview = JsonDocument.Parse(await client.GetStringAsync($"http://127.0.0.1:{port}/api/preview-state"));
+        Assert.Equal("Score", live.RootElement.GetProperty("sixiangPrimary").GetString());
+        Assert.Equal("TotalDelta", live.RootElement.GetProperty("sixiangSecondary").GetString());
+        Assert.Equal("Hidden", preview.RootElement.GetProperty("sixiangSecondary").GetString());
+        Assert.Equal("TotalPoints", preview.RootElement.GetProperty("sixiangPrimary").GetString());
+        var displayed = live.RootElement.GetProperty("players")[0];
+        Assert.Equal(62.8m, displayed.GetProperty("sixiangTotalPoints").GetDecimal());
+        Assert.Equal(12.3m, displayed.GetProperty("frierenFourCumulative").GetDecimal());
+    }
+
     private static int ReservePort()
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);

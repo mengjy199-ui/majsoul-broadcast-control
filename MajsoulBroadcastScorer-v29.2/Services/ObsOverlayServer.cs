@@ -26,6 +26,8 @@ public sealed record ObsPlayerState(
 {
     public decimal? SanmaCumulative { get; init; }
     public decimal? SanmaThisGame { get; init; }
+    public decimal? SixiangGamePoints { get; init; }
+    public decimal? SixiangTotalPoints { get; init; }
     public decimal? FrierenFourCumulative { get; init; }
 }
 
@@ -84,6 +86,8 @@ public sealed record ObsOverlayState(
     public string VerticalNameMode { get; init; } = "nickname";
     public string VerticalNumberMode { get; init; } = "totalPoints";
     public string SanmaNumberMode { get; init; } = "score";
+    public string SixiangPrimary { get; init; } = "GamePoints";
+    public string SixiangSecondary { get; init; } = "TotalPoints";
     public string FrierenFourNumberMode { get; init; } = "score";
     public int CardNames { get; init; }
     public int TeamFont { get; init; }

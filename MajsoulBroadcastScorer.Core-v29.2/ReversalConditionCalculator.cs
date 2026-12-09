@@ -366,6 +366,13 @@ public static class ReversalConditionCalculator
 
     private static int TierOrder(ReversalCondition condition) => condition.BasePoints;
 
+    public static decimal[] CalculatePoints(int[] scores, int riichiSticks = 0)
+    {
+        var adjusted = (int[])scores.Clone();
+        adjusted[RankSeats(scores)[0]] += riichiSticks * 1_000;
+        return CalculateSettlements(adjusted).Select(settlement => settlement.Points).ToArray();
+    }
+
     private static Settlement[] CalculateSettlements(int[] scores)
     {
         var orderedSeats = RankSeats(scores);

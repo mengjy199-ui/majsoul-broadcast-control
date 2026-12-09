@@ -106,7 +106,13 @@ public partial class MainWindow : Window
         ContestIdTextBox.Text = _settings.ContestId;
         BackendStatusText.Text = "观战后台：" + _backendManager.Status;
         ApiDelayTextBox.Text = _settings.ApiDisplayDelaySeconds.ToString("0.##", CultureInfo.CurrentCulture);
-        OverlayStyleComboBox.SelectedValue = _settings.OverlayStyle == OverlayLayoutStyle.GapConditions ? "逆转分析" : "选手卡";
+        OverlayStyleComboBox.SelectedValue = _settings.OverlayStyle switch
+        {
+            OverlayLayoutStyle.GapConditions => "逆转分析",
+            OverlayLayoutStyle.SixiangCards => SixiangStyleName,
+            _ => "选手卡"
+        };
+        InitializeSixiangControls();
         CardNames.SelectedIndex = Math.Clamp(_settings.CardNames, 0, 2);
         SetCardRuleControl();
         CardGap.Value = _settings.SanmaPlayerGap;
@@ -167,7 +173,10 @@ public partial class MainWindow : Window
             if (_reportReducer.Apply(state))
             {
                 if (state.Observe is { } observe)
+                {
                     RecordScoreDeltaResult(observe);
+                    RecordSixiangPoints(observe);
+                }
                 var timestamp = state.ServerTime > 0
                     ? DateTimeOffset.FromUnixTimeMilliseconds(state.ServerTime)
                     : DateTimeOffset.Now;
@@ -493,8 +502,12 @@ public partial class MainWindow : Window
     {
         _reducer.UpdateSettings(_settings);
         var display = _reducer.Current;
-        var analysis = OverlayStyleComboBox.SelectedValue as string == "逆转分析";
-        var style = analysis ? OverlayLayoutStyle.GapConditions : _settings.CardStyle(display.Players.Count);
+        var style = OverlayStyleComboBox.SelectedValue switch
+        {
+            "逆转分析" => OverlayLayoutStyle.GapConditions,
+            SixiangStyleName => OverlayLayoutStyle.SixiangCards,
+            _ => _settings.CardStyle(display.Players.Count)
+        };
         _stylePublication.Select(style);
         _stylePublication.Confirm();
         _settings.OverlayStyle = style;
@@ -510,6 +523,7 @@ public partial class MainWindow : Window
         UpdateReportStatus();
         UpdateCumulativeSettlement(display);
         UpdateScoreDeltaControls(display);
+        UpdateSixiangControls(display);
         UpdateObs(display);
     }
 
@@ -576,7 +590,9 @@ public partial class MainWindow : Window
 
     private void UpdatePlayerEditors(LiveDisplayState display)
     {
-        var scoreDeltaPlayers = ScoreDeltaPlayerCount(_stylePublication.PublishedStyle);
+        var scoreDeltaPlayers = IsSixiang ? 4 : ScoreDeltaPlayerCount(_stylePublication.PublishedStyle);
+        var sixiangPrior = IsSixiang && display.Players.Count == 4 && UsesSixiangNumber(SixiangNumber.TotalPoints)
+            ? GetSixiangPrior(display) : [];
         var previousPoints = display.Players.Count == scoreDeltaPlayers ? GetScoreDeltaPreviousPoints(display) : [];
         if (PlayerEditorsControl.Items.Count != display.Players.Count)
             PlayerEditorsControl.ItemsSource = _playerEditors.Take(display.Players.Count).ToArray();
@@ -590,9 +606,12 @@ public partial class MainWindow : Window
                 editor.Score = _rawScoreInputs[shown.Seat] ??
                     _playerPresentationDraft.GetScore(shown.Seat, shown.Score).ToString(CultureInfo.InvariantCulture);
                 editor.Wind = WindText.FromCode(shown.Wind);
+                UpdateSixiangPriorEditor(editor, display, shown, sixiangPrior);
                 if (scoreDeltaPlayers > 0)
                 {
-                    editor.TotalVisibility = shown.Seat < scoreDeltaPlayers ? Visibility.Visible : Visibility.Collapsed;
+                    editor.TotalVisibility = (IsSixiang
+                        ? display.Players.Count == 4 && UsesSixiangNumber(SixiangNumber.TotalDelta)
+                        : shown.Seat < scoreDeltaPlayers) ? Visibility.Visible : Visibility.Collapsed;
                     UpdateScoreDeltaPriorEditor(editor, display, shown, previousPoints);
                 }
                 else
@@ -674,8 +693,12 @@ public partial class MainWindow : Window
                 setting.WindLocked = true;
                 setting.ManualWind = WindText.ToCode(editor.Wind);
                 break;
+            case nameof(PlayerEditorViewModel.SixiangPrior):
+                StageSixiangPrior(editor);
+                UpdateConfirmChangesButton();
+                return;
             case nameof(PlayerEditorViewModel.Total):
-                if (ScoreDeltaPlayerCount(_stylePublication.PublishedStyle) > 0)
+                if (IsSixiang || ScoreDeltaPlayerCount(_stylePublication.PublishedStyle) > 0)
                     StageScoreDeltaPrior(editor);
                 else
                 {
@@ -742,6 +765,7 @@ public partial class MainWindow : Window
             Array.Fill(_rawScoreInputs, null);
             Array.Fill(_rawTotalInputs, null);
             _scoreDeltaPriorDrafts.Clear();
+            _sixiangDrafts.Clear();
             _reducer.UpdateSettings(_settings);
             _reportReducer.UpdateSettings(_settings);
             _lastManualSaveAt = DateTimeOffset.Now;
@@ -789,7 +813,7 @@ public partial class MainWindow : Window
     private bool HasPendingChanges() =>
         _playerPresentationDraft.HasPendingChanges || _totalPointsDraft.HasPendingChanges ||
         _rawScoreInputs.Any(value => value is not null) || _rawTotalInputs.Any(value => value is not null) ||
-        _scoreDeltaPriorDrafts.Count > 0;
+        _scoreDeltaPriorDrafts.Count > 0 || _sixiangDrafts.Count > 0;
 
     private void UpdateConfirmChangesButton()
     {
@@ -823,7 +847,7 @@ public partial class MainWindow : Window
     private void StageProjectedTotals_Click(object sender, RoutedEventArgs e)
     {
         var display = _reducer.Current;
-        if (ScoreDeltaPlayerCount(_stylePublication.PublishedStyle) > 0 || display.Players.Count == 3)
+        if (IsSixiang || ScoreDeltaPlayerCount(_stylePublication.PublishedStyle) > 0 || display.Players.Count == 3)
             return;
         if (!display.Ended)
         {
@@ -866,6 +890,12 @@ public partial class MainWindow : Window
         if (StageProjectedTotalsButton is null || CumulativeSettlementHintText is null)
             return;
         StageProjectedTotalsButton.IsEnabled = false;
+        if (IsSixiang)
+        {
+            StageProjectedTotalsButton.Content = "四象战自动累计";
+            CumulativeSettlementHintText.Text = _sixiangError ?? "收到有效四人终局后，精算点与得失分自动入账。";
+            return;
+        }
         if (ScoreDeltaPlayerCount(_stylePublication.PublishedStyle) > 0 || display.Players.Count == 3)
         {
             StageProjectedTotalsButton.Content = "得失分自动累计";
@@ -1446,10 +1476,17 @@ public partial class MainWindow : Window
         };
         var calculatedBySeat = display.Players.Count == 4 ? GetCachedReversalResults(display) : null;
         var playerCount = display.Players.Count;
-        var useScoreDeltas = ScoreDeltaPlayerCount(_stylePublication.PublishedStyle) == playerCount ||
+        var useScoreDeltas = (IsSixiang && playerCount == 4) || ScoreDeltaPlayerCount(_stylePublication.PublishedStyle) == playerCount ||
             ScoreDeltaPlayerCount(_stylePublication.PreviewStyle) == playerCount;
         var ledger = useScoreDeltas ? GetScoreDeltaLedger(playerCount) : null;
         var previousPoints = useScoreDeltas ? GetScoreDeltaPreviousPoints(display) : [];
+
+        var sixiangScores = IsSixiang && playerCount == 4
+            ? ReversalConditionCalculator.CalculatePoints(display.Players.OrderBy(player => player.Seat)
+                .Select(player => display.Ended ? player.ApiScore ?? player.Score : player.Score).ToArray(),
+                display.Ended ? 0 : display.RiichiSticks)
+            : null;
+        var sixiangPrior = sixiangScores is not null ? GetSixiangPrior(display) : [];
 
         var players = new List<ObsPlayerState>();
         foreach (var player in display.Players)
@@ -1487,7 +1524,10 @@ public partial class MainWindow : Window
             {
                 SanmaCumulative = playerCount == 3 ? cumulative : null,
                 SanmaThisGame = playerCount == 3 ? ledger?.CurrentGamePoints(deltaScore) : null,
-                FrierenFourCumulative = playerCount == 4 ? cumulative : null
+                FrierenFourCumulative = playerCount == 4 ? cumulative : null,
+                SixiangGamePoints = sixiangScores?[player.Seat],
+                SixiangTotalPoints = sixiangScores is not null && sixiangPrior.TryGetValue(player.AccountId, out var prior)
+                    ? prior + sixiangScores[player.Seat] : null
             });
         }
 
@@ -1559,6 +1599,7 @@ public partial class MainWindow : Window
                 OverlayLayoutStyle.VerticalMatch => "verticalMatch",
                 OverlayLayoutStyle.TeamMode => "teamMode",
                 OverlayLayoutStyle.GapConditions => "gapConditions",
+                OverlayLayoutStyle.SixiangCards => "sixiangCards",
                 _ => "horizontalPlayers"
             },
             _settings.Department,
@@ -1574,10 +1615,14 @@ public partial class MainWindow : Window
             Layout(_settings.LogoLayout, paths["logo"]),
             Layout(_settings.BottomLeftLayout, paths["bottom-left"]),
             _settings.GapSelectedSeat,
-            ScoreDeltaPlayerCount(style) is 0 || ScoreDeltaPlayerCount(style) == playerCount ? players : [],
+            style == OverlayLayoutStyle.SixiangCards
+                ? playerCount == 4 ? players : []
+                : ScoreDeltaPlayerCount(style) is 0 || ScoreDeltaPlayerCount(style) == playerCount ? players : [],
             reversals,
             style == OverlayLayoutStyle.GapConditions ? selectedReversal : null)
         {
+            SixiangPrimary = _settings.SixiangPrimary.ToString(),
+            SixiangSecondary = _settings.SixiangSecondary.ToString(),
             VerticalNameMode = (preview ? _verticalCardPublication.Preview : _verticalCardPublication.Published).NameKey,
             VerticalNumberMode = (preview ? _verticalCardPublication.Preview : _verticalCardPublication.Published).NumberKey,
             SanmaNumberMode = _settings.SanmaNumber switch

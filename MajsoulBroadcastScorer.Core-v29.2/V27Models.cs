@@ -30,8 +30,11 @@ public enum OverlayLayoutStyle
     TeamMode,
     VerticalMatch,
     FrierenVerticalAvatar,
-    FrierenSanma
+    FrierenSanma,
+    SixiangCards
 }
+
+public enum SixiangNumber { GamePoints, TotalPoints, Score, GameDelta, TotalDelta, Hidden }
 
 public enum VerticalNameContent { PlayerName, TeamName }
 public enum VerticalNumberContent { CalculationPoints, CurrentScore }
@@ -103,6 +106,9 @@ public sealed class V27Settings
     public string MatchText { get; set; } = "当前回战";
     public string AccountName { get; set; } = string.Empty;
     public string ContestId { get; set; } = string.Empty;
+    public SixiangNumber SixiangPrimary { get; set; } = SixiangNumber.GamePoints;
+    public SixiangNumber SixiangSecondary { get; set; } = SixiangNumber.TotalPoints;
+    public Dictionary<string, Dictionary<long, decimal>> SixiangPointAdjustments { get; set; } = new(StringComparer.Ordinal);
     public bool? UseDeltaCards { get; set; }
     public string EventFrame { get; set; } = "";
     public int CardNames { get; set; }
@@ -171,6 +177,10 @@ public sealed class V27Settings
             SanmaNumber = SanmaShowCumulative ? SanmaNumberContent.Cumulative : SanmaNumberContent.CurrentScore;
         SanmaPlayerGap = Math.Clamp(SanmaPlayerGap, 0, 64);
         SanmaPriorAdjustments ??= new(StringComparer.Ordinal);
+        if (!Enum.IsDefined(SixiangPrimary) || SixiangPrimary == SixiangNumber.Hidden)
+            SixiangPrimary = SixiangNumber.GamePoints;
+        if (!Enum.IsDefined(SixiangSecondary)) SixiangSecondary = SixiangNumber.TotalPoints;
+        SixiangPointAdjustments ??= new(StringComparer.Ordinal);
         FrierenFourPriorAdjustments ??= new(StringComparer.Ordinal);
         LastSettlementGameUuid = (LastSettlementGameUuid ?? string.Empty).Trim();
         if (!Enum.IsDefined(VerticalName)) VerticalName = VerticalNameContent.TeamName;
