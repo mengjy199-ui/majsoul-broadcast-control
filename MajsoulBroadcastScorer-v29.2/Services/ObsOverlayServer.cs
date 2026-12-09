@@ -26,10 +26,13 @@ public sealed record ObsPlayerState(
 {
     public decimal? SanmaCumulative { get; init; }
     public decimal? SanmaThisGame { get; init; }
+    public ObsSixiangPortraitState? SixiangPortrait { get; init; }
     public decimal? SixiangGamePoints { get; init; }
     public decimal? SixiangTotalPoints { get; init; }
     public decimal? FrierenFourCumulative { get; init; }
 }
+
+public sealed record ObsSixiangPortraitState(bool HasImage, long Version, double Scale, double PosX, double PosY);
 
 public sealed record ObsReversalPlayerState(
     int Seat,
@@ -100,6 +103,7 @@ public sealed record ObsOverlayState(
 public sealed class ObsOverlayServer : IDisposable
 {
     public const int DefaultPort = 17657;
+    public static string SixiangPortraitAssetKey(int seat) => $"sixiang-portrait-{seat}";
     public static string OverlayUrl => $"http://127.0.0.1:{DefaultPort}/overlay";
 
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);

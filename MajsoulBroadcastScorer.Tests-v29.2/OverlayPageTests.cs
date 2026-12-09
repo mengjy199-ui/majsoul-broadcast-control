@@ -16,6 +16,14 @@ public sealed class OverlayPageTests
         Assert.DoesNotContain("riichi", render, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("player.seat === seat", render);
         Assert.Contains("player.wind === '东' ? '東'", render);
+        Assert.Contains("player.sixiangPortrait", render);
+        Assert.Contains("/asset/sixiang-portrait-${seat}", render);
+        Assert.DoesNotContain("player.hasAvatar", render);
+        Assert.DoesNotContain("/asset/avatar-", render);
+        Assert.Contains("image.style.objectPosition", render);
+        Assert.Contains("image.style.transform = ", render);
+        Assert.Contains("image.style.transformOrigin", render);
+        Assert.Contains("minimumFractionDigits: 1, maximumFractionDigits: 1", html);
     }
 
     [Fact]

@@ -84,12 +84,12 @@
           <ComboBox Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3" SelectedValuePath="Content" SelectedValue="{Binding RiichiMode, UpdateSourceTrigger=PropertyChanged}">
             <ComboBoxItem Content="自动跟随 API"/><ComboBoxItem Content="强制 ON"/><ComboBoxItem Content="强制 OFF"/>
           </ComboBox>
-          <TextBlock Grid.Row="5" Text="头像框" VerticalAlignment="Center"/>
-          <ComboBox Grid.Row="5" Grid.Column="1" SelectedValuePath="Content" SelectedValue="{Binding AvatarFrameMode, UpdateSourceTrigger=PropertyChanged}">
+          <TextBlock Grid.Row="5" Visibility="{Binding Portrait.AvatarVisibility}" Text="头像框" VerticalAlignment="Center"/>
+          <ComboBox Grid.Row="5" Grid.Column="1" Visibility="{Binding Portrait.AvatarVisibility}" SelectedValuePath="Content" SelectedValue="{Binding AvatarFrameMode, UpdateSourceTrigger=PropertyChanged}">
             <ComboBoxItem Content="跟随赛事头像框"/><ComboBoxItem Content="自定义头像框"/><ComboBoxItem Content="隐藏头像框"/>
           </ComboBox>
-          <TextBlock Grid.Row="5" Grid.Column="2" Text="{Binding AvatarFrameStatus}" VerticalAlignment="Center" Margin="5"/>
-          <Button Grid.Row="5" Grid.Column="3" Content="上传头像框" Click="UploadAvatarFrame_Click"/>
+          <TextBlock Grid.Row="5" Grid.Column="2" Visibility="{Binding Portrait.AvatarVisibility}" Text="{Binding AvatarFrameStatus}" VerticalAlignment="Center" Margin="5"/>
+          <Button Grid.Row="5" Grid.Column="3" Visibility="{Binding Portrait.AvatarVisibility}" Content="上传头像框" Click="UploadAvatarFrame_Click"/>
         </Grid>
         <TextBlock Margin="3,12,3,8" Foreground="#AAB3C0" TextWrapping="Wrap"
                    Text="修改资料及此前累计后，点击“确认修改”一起保存并播出。座位风与立直红框选项即时生效。"/>
@@ -233,12 +233,12 @@
             <DataTemplate>
               <Border Style="{StaticResource PlayerCardStyle}">
                 <StackPanel>
-                  <Grid Height="72">
+                  <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="72"/></Grid.ColumnDefinitions>
                     <Border Background="#223B3A" BorderBrush="#3E6259" BorderThickness="1" CornerRadius="5" Padding="10,5" HorizontalAlignment="Left" VerticalAlignment="Top">
                       <TextBlock Text="{Binding SeatLabel}" Foreground="#9EE3CF" FontSize="12" FontWeight="SemiBold"/>
                     </Border>
-                    <Border Grid.Column="1" Width="72" Height="72" CornerRadius="8" BorderBrush="#4E6578" BorderThickness="1"
+                    <Border Grid.Column="1" Width="72" Height="72" Visibility="{Binding Portrait.AvatarVisibility}" CornerRadius="8" BorderBrush="#4E6578" BorderThickness="1"
                             Background="#20303E" ClipToBounds="True" ToolTip="已选头像预览，确认修改后播出">
                       <Grid>
                         <TextBlock Text="{Binding AvatarPreviewText}" FontSize="11" Foreground="{StaticResource AppMutedTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -271,9 +271,56 @@
                              FontSize="18" FontFamily="{StaticResource NumericFont}" Height="40" Margin="0,0,0,16"
                              AutomationProperties.Name="{Binding TotalLabel}"/>
                   </StackPanel>
+                  <StackPanel Visibility="{Binding Portrait.Visibility}" Margin="0,0,0,10">
+                    <DockPanel Margin="0,0,0,4">
+                      <Border DockPanel.Dock="Right" Width="74" Height="50" Background="#071232" CornerRadius="5">
+                        <Grid>
+                          <TextBlock Text="{Binding Portrait.PreviewHint}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <TextBlock.Style>
+                              <Style TargetType="TextBlock">
+                                <Setter Property="Visibility" Value="Collapsed"/>
+                                <Style.Triggers><DataTrigger Binding="{Binding Portrait.Preview}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                              </Style>
+                            </TextBlock.Style>
+                          </TextBlock>
+                          <Image Source="{Binding Portrait.Preview}" Stretch="Uniform" AutomationProperties.Name="四象战立绘缩略图"/>
+                        </Grid>
+                      </Border>
+                      <TextBlock Text="四象战立绘" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                    </DockPanel>
+                    <WrapPanel>
+                      <Button Content="上传立绘" Click="UploadSixiangPortrait_Click" Padding="6" FontSize="12" MinWidth="0"/>
+                      <Button Content="清空立绘" Tag="clear" Click="EditSixiangPortrait_Click" Padding="6" FontSize="12" MinWidth="0"/>
+                      <Button Content="重置" Click="EditSixiangPortrait_Click" Padding="6" FontSize="12" MinWidth="0"/>
+                    </WrapPanel>
+                    <DockPanel Margin="0,4,0,0">
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding Portrait.ScaleText}"/>
+                      <TextBlock Text="缩放" Foreground="{StaticResource AppMutedTextBrush}"/>
+                    </DockPanel>
+                    <Slider Minimum="0.6" Maximum="2.5" TickFrequency="0.02" IsSnapToTickEnabled="True"
+                            IsMoveToPointEnabled="True" Value="{Binding Portrait.Scale, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            AutomationProperties.Name="{Binding SeatLabel, StringFormat={}{0} 立绘缩放}"
+                            PreviewMouseLeftButtonUp="SixiangPortrait_Commit" LostKeyboardFocus="SixiangPortrait_Commit" KeyUp="SixiangPortrait_Commit"/>
+                    <DockPanel Margin="0,4,0,0">
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding Portrait.PosXText}"/>
+                      <TextBlock Text="水平 X" Foreground="{StaticResource AppMutedTextBrush}"/>
+                    </DockPanel>
+                    <Slider Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                            IsMoveToPointEnabled="True" Value="{Binding Portrait.PosX, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            AutomationProperties.Name="{Binding SeatLabel, StringFormat={}{0} 立绘水平 X}"
+                            PreviewMouseLeftButtonUp="SixiangPortrait_Commit" LostKeyboardFocus="SixiangPortrait_Commit" KeyUp="SixiangPortrait_Commit"/>
+                    <DockPanel Margin="0,4,0,0">
+                      <TextBlock DockPanel.Dock="Right" Text="{Binding Portrait.PosYText}"/>
+                      <TextBlock Text="垂直 Y" Foreground="{StaticResource AppMutedTextBrush}"/>
+                    </DockPanel>
+                    <Slider Minimum="0" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True"
+                            IsMoveToPointEnabled="True" Value="{Binding Portrait.PosY, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            AutomationProperties.Name="{Binding SeatLabel, StringFormat={}{0} 立绘垂直 Y}"
+                            PreviewMouseLeftButtonUp="SixiangPortrait_Commit" LostKeyboardFocus="SixiangPortrait_Commit" KeyUp="SixiangPortrait_Commit"/>
+                  </StackPanel>
                   <Grid>
                     <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <Button Content="上传头像" Click="UploadAvatar_Click" ToolTip="{Binding AvatarStatus}" Padding="8,7" FontSize="12"
+                    <Button Content="上传头像" Visibility="{Binding Portrait.AvatarVisibility}" Click="UploadAvatar_Click" ToolTip="{Binding AvatarStatus}" Padding="8,7" FontSize="12"
                             AutomationProperties.Name="{Binding SeatLabel, StringFormat={}{0} 上传头像}"/>
                     <Button Grid.Column="2" Content="选手设置" Click="OpenPlayerDetails_Click" Padding="8,7" FontSize="12"
                             AutomationProperties.Name="{Binding SeatLabel, StringFormat={}{0} 选手设置}"/>

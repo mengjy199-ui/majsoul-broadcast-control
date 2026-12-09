@@ -54,6 +54,49 @@ public sealed class ObsOverlayServerTests
         Assert.Equal(12.3m, displayed.GetProperty("frierenFourCumulative").GetDecimal());
     }
 
+    [Fact]
+    public async Task SixiangPortraitJsonAndAssetAreSeparateFromAvatar()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var avatar = Path.Combine(directory.FullName, "avatar.png");
+            var portrait = Path.Combine(directory.FullName, "portrait.png");
+            await File.WriteAllBytesAsync(avatar, [1, 2, 3]);
+            await File.WriteAllBytesAsync(portrait, [4, 5, 6]);
+            var port = ReservePort();
+            using var server = new ObsOverlayServer(port);
+            server.Start();
+            var player = new ObsPlayerState(0, "东", "选手", "", 25000, 0, 0, 0, false, false, true, 11, "default", false, 0)
+            {
+                SixiangPortrait = new(true, 12, 1.8, 42, 27)
+            };
+            var key = ObsOverlayServer.SixiangPortraitAssetKey(0);
+            Assert.Equal("sixiang-portrait-0", key);
+            server.Update(State("sixiangCards") with { Players = [player] },
+                new Dictionary<string, string?> { ["avatar-0"] = avatar, [key] = portrait });
+            using var client = new HttpClient { BaseAddress = new($"http://127.0.0.1:{port}"), Timeout = TimeSpan.FromSeconds(3) };
+            using var json = JsonDocument.Parse(await client.GetStringAsync("/api/state"));
+            var entry = json.RootElement.GetProperty("players")[0];
+            Assert.Equal(11, entry.GetProperty("avatarVersion").GetInt64());
+            var crop = entry.GetProperty("sixiangPortrait");
+            Assert.True(crop.GetProperty("hasImage").GetBoolean());
+            Assert.Equal(12, crop.GetProperty("version").GetInt64());
+            Assert.Equal(1.8, crop.GetProperty("scale").GetDouble());
+            Assert.Equal(42, crop.GetProperty("posX").GetDouble());
+            Assert.Equal(27, crop.GetProperty("posY").GetDouble());
+            Assert.Equal(new byte[] { 4, 5, 6 }, await client.GetByteArrayAsync("/asset/sixiang-portrait-0?v=12"));
+            Assert.Equal(new byte[] { 1, 2, 3 }, await client.GetByteArrayAsync("/asset/avatar-0?v=11"));
+
+            server.Update(State("verticalAvatar") with { Players = [player with { SixiangPortrait = null }] },
+                new Dictionary<string, string?> { ["avatar-0"] = avatar });
+            using var response = await client.GetAsync("/asset/sixiang-portrait-0");
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            Assert.Equal(new byte[] { 1, 2, 3 }, await client.GetByteArrayAsync("/asset/avatar-0"));
+        }
+        finally { directory.Delete(true); }
+    }
+
     private static int ReservePort()
     {
         var listener = new TcpListener(IPAddress.Loopback, 0);

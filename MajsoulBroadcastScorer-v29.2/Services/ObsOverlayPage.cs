@@ -717,6 +717,9 @@ public static class ObsOverlayPage
 
     let lastRevision = -1;
 
+    const sixiangPointsFormat = new Intl.NumberFormat('zh-CN', {
+      signDisplay: 'exceptZero', minimumFractionDigits: 1, maximumFractionDigits: 1, useGrouping: false
+    });
     const sixiangModes = {
       GamePoints: { value: player => player.sixiangGamePoints, label: '本场', unit: 'pt' },
       TotalPoints: { value: player => player.sixiangTotalPoints, label: '累计', unit: 'pt' },
@@ -770,8 +773,7 @@ public static class ObsOverlayPage
       const show = number => {
         row.current = number;
         content.textContent = number === null ? '—'
-          : (mode === 'Score' ? String(Math.round(number)) : scoreDeltaFormat.format(number))
-            + (!unit && spec.unit ? ' ' + spec.unit : '');
+          : mode === 'Score' ? String(Math.round(number)) : sixiangPointsFormat.format(number);
       };
       if (from == null || target === null || matchMedia('(prefers-reduced-motion: reduce)').matches) {
         show(target);
@@ -797,13 +799,23 @@ public static class ObsOverlayPage
         slot.wind.textContent = player.wind === '东' ? '東' : player.wind;
         slot.wind.classList.toggle('east', player.wind === '东' || player.wind === '東');
         const image = slot.image;
-        image.dataset.visible = String(player.hasAvatar && !player.transparentAvatar);
-        if (image.dataset.visible === 'true') {
-          const source = `/asset/avatar-${seat}?v=${player.avatarVersion || 0}`;
+        const portrait = player.sixiangPortrait;
+        const scale = Number.isFinite(portrait?.scale) ? portrait.scale : 1;
+        const posX = Number.isFinite(portrait?.posX) ? portrait.posX : 30;
+        const posY = Number.isFinite(portrait?.posY) ? portrait.posY : 22;
+        image.style.objectPosition = `${posX}% ${posY}%`;
+        image.style.transform = `scale(${scale})`;
+        image.style.transformOrigin = `${posX}% ${posY}%`;
+        image.dataset.visible = String(portrait?.hasImage === true);
+        if (portrait?.hasImage) {
+          const source = `/asset/sixiang-portrait-${seat}?v=${portrait.version || 0}`;
           if (image.getAttribute('src') !== source) {
             image.classList.remove('loaded');
             image.src = source;
           }
+        } else {
+          image.removeAttribute('src');
+          image.classList.remove('loaded');
         }
         updateSixiangNumber(slot.main, state.sixiangPrimary || 'GamePoints', player);
         updateSixiangNumber(slot.sub, state.sixiangSecondary || 'TotalPoints', player);

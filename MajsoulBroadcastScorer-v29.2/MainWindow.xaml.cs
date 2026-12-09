@@ -290,6 +290,7 @@ public partial class MainWindow : Window
         string AvatarPath,
         AvatarFrameDisplayMode AvatarFrameMode,
         string AvatarFramePath,
+        SixiangPortraitSettings SixiangPortrait,
         bool TeamNameLocked,
         string TeamName)
     {
@@ -303,6 +304,7 @@ public partial class MainWindow : Window
             player.AvatarPath,
             player.AvatarFrameMode,
             player.AvatarFramePath,
+            player.SixiangPortrait.Clone(),
             player.TeamNameLocked,
             player.TeamName);
     }
@@ -607,6 +609,7 @@ public partial class MainWindow : Window
                     _playerPresentationDraft.GetScore(shown.Seat, shown.Score).ToString(CultureInfo.InvariantCulture);
                 editor.Wind = WindText.FromCode(shown.Wind);
                 UpdateSixiangPriorEditor(editor, display, shown, sixiangPrior);
+                UpdateSixiangPortraitEditor(editor, setting.SixiangPortrait);
                 if (scoreDeltaPlayers > 0)
                 {
                     editor.TotalVisibility = (IsSixiang
@@ -1525,6 +1528,7 @@ public partial class MainWindow : Window
                 SanmaCumulative = playerCount == 3 ? cumulative : null,
                 SanmaThisGame = playerCount == 3 ? ledger?.CurrentGamePoints(deltaScore) : null,
                 FrierenFourCumulative = playerCount == 4 ? cumulative : null,
+                SixiangPortrait = CollectSixiangPortrait(player.Seat, paths),
                 SixiangGamePoints = sixiangScores?[player.Seat],
                 SixiangTotalPoints = sixiangScores is not null && sixiangPrior.TryGetValue(player.AccountId, out var prior)
                     ? prior + sixiangScores[player.Seat] : null

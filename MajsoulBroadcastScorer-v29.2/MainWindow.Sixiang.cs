@@ -1,8 +1,12 @@
+using System.ComponentModel;
+using System.Globalization;
 using System.IO;
 using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using MajsoulBroadcastScorer.Core.V27;
+using MajsoulBroadcastScorer.V27.Services;
 
 namespace MajsoulBroadcastScorer.V27;
 
@@ -23,6 +27,8 @@ public partial class MainWindow
         Path.Combine(AppContext.BaseDirectory, "reports", "sixiang-points.json"), 4, calculationPoints: true);
     private readonly Dictionary<(string Contest, long Account), (string Text, decimal Recorded)> _sixiangDrafts = [];
     private string? _sixiangError;
+    private long _portraitChangeVersion;
+    private long _portraitSavedVersion;
     private bool IsSixiang => _stylePublication.PublishedStyle == OverlayLayoutStyle.SixiangCards;
 
     private bool UsesSixiangNumber(SixiangNumber number) =>
@@ -30,10 +36,110 @@ public partial class MainWindow
 
     private void InitializeSixiangControls()
     {
+        foreach (var editor in _playerEditors)
+            editor.Portrait.TransformEdited += transform => ApplySixiangTransform(editor.Seat, transform);
         SixiangPrimaryBox.ItemsSource = SixiangNumbers.Where(item => item.Key != SixiangNumber.Hidden);
         SixiangSecondaryBox.ItemsSource = SixiangNumbers;
         SixiangPrimaryBox.SelectedValue = _settings.SixiangPrimary;
         SixiangSecondaryBox.SelectedValue = _settings.SixiangSecondary;
+    }
+
+    private void UpdateSixiangPortraitEditor(PlayerEditorViewModel editor, SixiangPortraitSettings settings)
+    {
+        var portrait = editor.Portrait;
+        portrait.ShowFor(IsSixiang);
+        if (!IsSixiang) return;
+
+        var path = _settingsStore.ResolveAsset(settings.Path);
+        var version = VersionOf(path);
+        if (portrait.PreviewPath != path || portrait.PreviewVersion != version)
+            portrait.SetPreview(path, version, path is null ? null : LoadBitmap(path, 192));
+        portrait.SetTransform(settings);
+    }
+
+    private ObsSixiangPortraitState? CollectSixiangPortrait(int seat, IDictionary<string, string?> paths)
+    {
+        if (!IsSixiang) return null;
+        var portrait = _settings.Players[seat].SixiangPortrait;
+        var path = _settingsStore.ResolveAsset(portrait.Path);
+        paths[ObsOverlayServer.SixiangPortraitAssetKey(seat)] = path;
+        return new(path is not null, VersionOf(path), portrait.Scale, portrait.PosX, portrait.PosY);
+    }
+
+    private void ApplySixiangTransform(int seat, SixiangPortraitSettings transform)
+    {
+        if (!IsSixiang || _savingChanges) return;
+        var portrait = _settings.Players[seat].SixiangPortrait;
+        portrait.Scale = transform.Scale;
+        portrait.PosX = transform.PosX;
+        portrait.PosY = transform.PosY;
+        portrait.Normalize();
+        _portraitChangeVersion++;
+        UpdateObs(_reducer.Current);
+    }
+
+    private async void SixiangPortrait_Commit(object sender, RoutedEventArgs e) => await SaveSixiangPortraitAsync();
+
+    private async Task SaveSixiangPortraitAsync()
+    {
+        var version = _portraitChangeVersion;
+        if (version == _portraitSavedVersion) return;
+        try
+        {
+            await _settingsStore.SaveAsync(_settings);
+            _portraitSavedVersion = Math.Max(version, _portraitSavedVersion);
+        }
+        catch (Exception error)
+        {
+            PlayerInputStatusText.Text = "立绘设置保存失败：" + error.Message;
+        }
+    }
+
+    private async Task PublishSixiangPortraitAsync(PlayerSlotSettings player)
+    {
+        _portraitChangeVersion++;
+        UpdateSixiangPortraitEditor(_playerEditors[player.Seat], player.SixiangPortrait);
+        UpdateObs(_reducer.Current);
+        await SaveSixiangPortraitAsync();
+    }
+
+    private async void UploadSixiangPortrait_Click(object sender, RoutedEventArgs e)
+    {
+        if (!IsSixiang || _savingChanges || sender is not Button { DataContext: PlayerEditorViewModel editor }) return;
+        var original = _settings.Players[editor.Seat];
+        var account = original.AccountId;
+        var existingPath = original.SixiangPortrait.Path;
+        var source = PickImage();
+        if (source is null) return;
+        try
+        {
+            if (LoadBitmap(source, 192) is null)
+                throw new InvalidDataException("无法读取所选立绘。");
+            var path = await _settingsStore.ImportAssetAsync(source,
+                $"{ObsOverlayServer.SixiangPortraitAssetKey(editor.Seat)}-{DateTime.UtcNow.Ticks}");
+            var target = account > 0 ? _settings.Players.FirstOrDefault(player => player.AccountId == account)
+                : _settings.Players[editor.Seat];
+            if (_savingChanges || target?.AccountId != account || target.SixiangPortrait.Path != existingPath)
+            {
+                PlayerInputStatusText.Text = "上传期间选手或立绘发生变化，请重新选择立绘。";
+                return;
+            }
+            target.SixiangPortrait.Path = path;
+            await PublishSixiangPortraitAsync(target);
+        }
+        catch (Exception error)
+        {
+            PlayerInputStatusText.Text = "上传立绘失败：" + error.Message;
+        }
+    }
+
+    private async void EditSixiangPortrait_Click(object sender, RoutedEventArgs e)
+    {
+        if (!IsSixiang || _savingChanges || sender is not Button { DataContext: PlayerEditorViewModel editor } button) return;
+        var player = _settings.Players[editor.Seat];
+        if (Equals(button.Tag, "clear")) player.SixiangPortrait.Clear();
+        else player.SixiangPortrait.ResetTransform();
+        await PublishSixiangPortraitAsync(player);
     }
 
     private void SixiangNumbers_Changed(object sender, SelectionChangedEventArgs e)
@@ -135,5 +241,70 @@ public partial class MainWindow
                 candidate.SixiangPointAdjustments[key.Contest] = accounts = [];
             accounts[key.Account] = Math.Round(prior, 1) - draft.Recorded;
         }
+    }
+}
+
+public sealed class SixiangPortraitEditor : INotifyPropertyChanged
+{
+    private SixiangPortraitSettings _transform = new();
+    private bool _visible;
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+    internal event Action<SixiangPortraitSettings>? TransformEdited;
+
+    public Visibility Visibility => _visible ? Visibility.Visible : Visibility.Collapsed;
+    public Visibility AvatarVisibility => _visible ? Visibility.Collapsed : Visibility.Visible;
+    public ImageSource? Preview { get; private set; }
+    public string PreviewHint => PreviewPath is null ? "未上传" : "无法预览";
+    internal string? PreviewPath { get; private set; }
+    internal long PreviewVersion { get; private set; }
+
+    public double Scale { get => _transform.Scale; set => SetValue(nameof(Scale), value); }
+    public double PosX { get => _transform.PosX; set => SetValue(nameof(PosX), value); }
+    public double PosY { get => _transform.PosY; set => SetValue(nameof(PosY), value); }
+    public string ScaleText => Scale.ToString("0.00", CultureInfo.InvariantCulture) + "x";
+    public string PosXText => $"{PosX:0}%";
+    public string PosYText => $"{PosY:0}%";
+
+    internal void ShowFor(bool visible)
+    {
+        if (_visible == visible) return;
+        _visible = visible;
+        Notify(nameof(Visibility), nameof(AvatarVisibility));
+    }
+
+    internal void SetPreview(string? path, long version, ImageSource? image)
+    {
+        PreviewPath = path;
+        PreviewVersion = version;
+        Preview = image;
+        Notify(nameof(Preview), nameof(PreviewHint));
+    }
+
+    internal void SetTransform(SixiangPortraitSettings settings)
+    {
+        if (_transform.Scale == settings.Scale && _transform.PosX == settings.PosX && _transform.PosY == settings.PosY) return;
+        _transform = settings.Clone();
+        Notify(nameof(Scale), nameof(PosX), nameof(PosY), nameof(ScaleText), nameof(PosXText), nameof(PosYText));
+    }
+
+    private void SetValue(string property, double value)
+    {
+        switch (property)
+        {
+            case nameof(Scale) when Scale != value: _transform.Scale = value; break;
+            case nameof(PosX) when PosX != value: _transform.PosX = value; break;
+            case nameof(PosY) when PosY != value: _transform.PosY = value; break;
+            default: return;
+        }
+        _transform.Normalize();
+        Notify(property, property + "Text");
+        TransformEdited?.Invoke(_transform);
+    }
+
+    private void Notify(params string[] properties)
+    {
+        foreach (var property in properties)
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(property));
     }
 }

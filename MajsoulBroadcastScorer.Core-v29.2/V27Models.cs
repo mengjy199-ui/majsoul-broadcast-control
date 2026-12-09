@@ -95,6 +95,7 @@ public sealed class PlayerSlotSettings
     public string AvatarPath { get; set; } = string.Empty;
     public AvatarFrameDisplayMode AvatarFrameMode { get; set; }
     public string AvatarFramePath { get; set; } = string.Empty;
+    public SixiangPortraitSettings SixiangPortrait { get; set; } = new();
     public string TeamName { get; set; } = string.Empty;
     public bool TeamNameLocked { get; set; }
 }
@@ -207,6 +208,11 @@ public sealed class V27Settings
                 : new PlayerSlotSettings { Seat = seat })
             .OrderBy(player => player.Seat)
             .ToList();
+        foreach (var player in Players)
+        {
+            player.SixiangPortrait ??= new();
+            player.SixiangPortrait.Normalize();
+        }
         if (migratingTeams)
             foreach (var player in Players.Where(player => !string.IsNullOrWhiteSpace(player.TeamName)))
                 player.TeamNameLocked = true;
@@ -303,6 +309,7 @@ public sealed class V27Settings
         player.AvatarPath = string.Empty;
         player.AvatarFrameMode = AvatarFrameDisplayMode.Default;
         player.AvatarFramePath = string.Empty;
+        player.SixiangPortrait = new();
         player.TeamNameLocked = false;
         player.TeamName = string.Empty;
     }
@@ -317,6 +324,7 @@ public sealed class V27Settings
         string AvatarPath,
         AvatarFrameDisplayMode AvatarFrameMode,
         string AvatarFramePath,
+        SixiangPortraitSettings SixiangPortrait,
         bool TeamNameLocked,
         string TeamName)
     {
@@ -330,6 +338,7 @@ public sealed class V27Settings
             player.AvatarPath,
             player.AvatarFrameMode,
             player.AvatarFramePath,
+            player.SixiangPortrait.Clone(),
             player.TeamNameLocked,
             player.TeamName);
 
@@ -343,6 +352,7 @@ public sealed class V27Settings
             player.AvatarPath = AvatarPath;
             player.AvatarFrameMode = AvatarFrameMode;
             player.AvatarFramePath = AvatarFramePath;
+            player.SixiangPortrait = SixiangPortrait.Clone();
             player.TeamNameLocked = TeamNameLocked;
             player.TeamName = TeamName;
         }
