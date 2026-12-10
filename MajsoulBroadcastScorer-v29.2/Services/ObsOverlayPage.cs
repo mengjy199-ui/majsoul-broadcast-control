@@ -728,9 +728,10 @@ public static class ObsOverlayPage
     }
 
     function applyReversalPortrait(image, player, fallback) {
-      const show = player?.hasAvatar && !player.transparentAvatar;
+      const portrait = player?.sixiangPortrait;
+      const show = portrait?.hasImage === true;
       const previousSrc = image.getAttribute('src');
-      applyAsset(image, show, `/asset/avatar-${player?.seat ?? 0}`, player?.avatarVersion);
+      applyAsset(image, show, `/asset/sixiang-portrait-${player?.seat ?? 0}`, portrait?.version);
       if (!show || previousSrc !== image.getAttribute('src')) image.hidden = !show;
       if (fallback) fallback.hidden = !image.hidden;
     }
@@ -1096,9 +1097,15 @@ public static class ObsOverlayPage
         if (revision === lastRevision) return;
         lastRevision = revision;
         const sixiang = state.layoutStyle === 'sixiangCards';
+        const gapConditions = state.layoutStyle === 'gapConditions';
         stage.classList.toggle('sixiang', sixiang);
+        stage.classList.toggle('gap-conditions', gapConditions);
         if (sixiang) {
           renderSixiang(state);
+          return;
+        }
+        if (gapConditions) {
+          renderGapPanel(state);
           return;
         }
         const teamMode = state.layoutStyle === 'teamMode';
@@ -1107,7 +1114,6 @@ public static class ObsOverlayPage
         const matchMode = state.layoutStyle === 'verticalMatch';
         const showCurrentScore = matchMode && state.verticalNumberMode === 'score';
         const verticalAvatar = state.layoutStyle === 'verticalAvatar' || frierenMode || teamMode || matchMode;
-        const gapConditions = state.layoutStyle === 'gapConditions';
         stage.classList.toggle('vertical-avatar', verticalAvatar);
         stage.classList.toggle('brand-avatar', state.layoutStyle === 'verticalAvatar' || frierenMode || matchMode);
         stage.classList.toggle('frieren-avatar', frierenMode);
@@ -1129,7 +1135,6 @@ public static class ObsOverlayPage
         stage.style.setProperty('--avatar-left', ((100 - state.avatarScale) / 2 + state.avatarOffsetX) + '%');
         stage.style.setProperty('--avatar-top', ((100 - state.avatarScale) / 2 + state.avatarOffsetY) + '%');
         stage.classList.toggle('team-mode', teamMode);
-        stage.classList.toggle('gap-conditions', gapConditions);
         applyAsset(leftBoard, state.hasLeftBoard, '/asset/left-board', state.leftBoardVersion);
         leftBoard.style.objectPosition = `${Number(state.leftBoardFocusX ?? 50)}% ${Number(state.leftBoardFocusY ?? 50)}%`;
         applyAsset(logo, state.logo && state.logo.hasImage, '/asset/logo', state.logo && state.logo.version);
@@ -1140,7 +1145,6 @@ public static class ObsOverlayPage
         titles.style.top = `${Math.min(760, logoBottom + 18)}px`;
         department.textContent = state.department || '';
         matchText.textContent = state.matchText || '';
-        if (gapConditions) renderGapPanel(state);
 
         for (let i = 0; i < playerNodes.length; i++) {
           const player = (state.players || [])[i];

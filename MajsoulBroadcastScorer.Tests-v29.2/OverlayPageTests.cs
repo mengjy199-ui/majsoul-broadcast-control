@@ -211,6 +211,25 @@ public sealed class OverlayPageTests
         Assert.DoesNotContain("gap-point-total", html);
         Assert.DoesNotContain("gap-rank", html);
     }
+
+    [Fact]
+    public void ReversalImagesReadOnlyTheSharedPortraitAndKeepTheirOwnCrop()
+    {
+        var html = ObsOverlayPage.Html;
+        var imageStart = html.IndexOf("function applyReversalPortrait", StringComparison.Ordinal);
+        var imageEnd = html.IndexOf("function setReversalCondition", imageStart, StringComparison.Ordinal);
+        var imageBinding = html[imageStart..imageEnd];
+        Assert.Contains("player?.sixiangPortrait", imageBinding);
+        Assert.Contains("portrait?.hasImage === true", imageBinding);
+        Assert.Contains("/asset/sixiang-portrait-", imageBinding);
+        Assert.Contains("portrait?.version", imageBinding);
+        Assert.DoesNotContain("hasAvatar", imageBinding);
+        Assert.DoesNotContain("/asset/avatar-", imageBinding);
+        Assert.DoesNotContain("transform", imageBinding);
+        Assert.DoesNotContain("posX", imageBinding);
+        Assert.DoesNotContain("posY", imageBinding);
+    }
+
     [Fact]
     public void PointSummary_UsesSmallStartAndGameWithLargestTotal()
     {

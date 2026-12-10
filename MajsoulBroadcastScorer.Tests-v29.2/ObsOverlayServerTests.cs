@@ -88,6 +88,17 @@ public sealed class ObsOverlayServerTests
             Assert.Equal(new byte[] { 4, 5, 6 }, await client.GetByteArrayAsync("/asset/sixiang-portrait-0?v=12"));
             Assert.Equal(new byte[] { 1, 2, 3 }, await client.GetByteArrayAsync("/asset/avatar-0?v=11"));
 
+            server.Update(State("gapConditions") with { Players = [player with { HasAvatar = false }] },
+                new Dictionary<string, string?> { [key] = portrait });
+            using var reversal = JsonDocument.Parse(await client.GetStringAsync("/api/state"));
+            Assert.Equal("gapConditions", reversal.RootElement.GetProperty("layoutStyle").GetString());
+            var reversed = reversal.RootElement.GetProperty("players")[0];
+            Assert.False(reversed.GetProperty("hasAvatar").GetBoolean());
+            Assert.Equal(crop.GetRawText(), reversed.GetProperty("sixiangPortrait").GetRawText());
+            Assert.Equal(new byte[] { 4, 5, 6 }, await client.GetByteArrayAsync("/asset/sixiang-portrait-0?v=12"));
+            using var legacyAvatar = await client.GetAsync("/asset/avatar-0");
+            Assert.Equal(HttpStatusCode.NotFound, legacyAvatar.StatusCode);
+
             server.Update(State("verticalAvatar") with { Players = [player with { SixiangPortrait = null }] },
                 new Dictionary<string, string?> { ["avatar-0"] = avatar });
             using var response = await client.GetAsync("/asset/sixiang-portrait-0");

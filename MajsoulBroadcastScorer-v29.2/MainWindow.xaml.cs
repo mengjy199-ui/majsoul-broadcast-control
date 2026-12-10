@@ -1497,8 +1497,9 @@ public partial class MainWindow : Window
             var deltaScore = display.Ended ? player.ApiScore ?? player.Score : player.Score;
             var cumulative = previousPoints.TryGetValue(player.AccountId, out var previous)
                 ? ledger?.ProjectedTotal(previous, deltaScore) : null;
-            var path = _settingsStore.ResolveAsset(player.AvatarPath);
-            var framePath = player.AvatarFrameMode == AvatarFrameDisplayMode.Default ? ResolveEventFrame() : _settingsStore.ResolveAsset(player.AvatarFramePath);
+            var path = UsesSixiangPortrait ? null : _settingsStore.ResolveAsset(player.AvatarPath);
+            var framePath = UsesSixiangPortrait ? null
+                : player.AvatarFrameMode == AvatarFrameDisplayMode.Default ? ResolveEventFrame() : _settingsStore.ResolveAsset(player.AvatarFramePath);
             paths[$"avatar-{player.Seat}"] = path;
             paths[$"avatar-frame-{player.Seat}"] = framePath;
             var points = calculatedBySeat?.GetValueOrDefault(player.Seat);
