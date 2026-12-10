@@ -31,9 +31,6 @@ public static class ObsOverlayPage
     #stage {
       --ice: #8bdcff;
       --ice-soft: rgba(139,220,255,.48);
-      --ice-faint: rgba(139,220,255,.18);
-      --data-pill: rgba(18,82,116,.88);
-      --target: #ffe071;
       position: absolute; width: 1920px; height: 1080px; transform-origin: left top; overflow: hidden;
     }
     #left-board { position: absolute; left: 0; top: 0; width: 370px; height: 856px; object-fit: cover; display: none; }
@@ -125,48 +122,334 @@ public static class ObsOverlayPage
     #stage.gap-conditions #titles,
     #stage.gap-conditions #bottom-left,
     #stage.gap-conditions #players { display: none !important; }
-    #stage.gap-conditions #gap-panel {
-      position: absolute; left: 0; top: 0; width: 370px; height: 1080px;
-      display: block; padding: 12px 8px;
+    #stage.gap-conditions #gap-panel { display: block; }
+    .rev-shell {
+      position: absolute;
+      left: 12px;
+      top: 188px;
+      width: 268px;
+      height: 874px;
+      padding: 1.5px;
+      z-index: 20;
+      --gold-bright: #fff4cf;
+      --gold: #dfc073;
+      --hairline: rgba(223, 192, 115, 0.26);
+      --font-mono: 'DIN Alternate', Bahnschrift, 'Segoe UI', 'Roboto Mono', monospace;
+      font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif;
+      background: linear-gradient(
+        165deg,
+        rgba(242, 212, 134, 0.78) 0%,
+        rgba(223, 192, 115, 0.22) 46%,
+        rgba(140, 212, 255, 0.32) 76%,
+        rgba(242, 212, 134, 0.68) 100%
+      );
+      clip-path: polygon(
+        0 0, calc(100% - 24px) 0,
+        100% 24px, 100% 100%,
+        24px 100%, 0 calc(100% - 24px)
+      );
+      filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.68));
+    }
+
+    .rev-shell .rev-inner {
+      position: relative;
+      width: 100%;
+      height: 100%;
       overflow: hidden;
+      background: linear-gradient(180deg, #0b1b4a 0%, #071232 45%, #050c24 100%);
+      clip-path: polygon(
+        0 0, calc(100% - 23px) 0,
+        100% 23px, 100% 100%,
+        23px 100%, 0 calc(100% - 23px)
+      );
+      display: flex;
+      flex-direction: column;
     }
-    .gap-card {
-      position: relative; width: 354px; height: 1056px; overflow: hidden;
-      border: 0; color: white; background: transparent; box-shadow: none;
-      transition: transform 360ms ease, opacity 240ms ease;
+
+    /* #1 主角立绘：占上方约 1/3（312px / 874px） */
+    .rev-shell .hero-stage {
+      position: relative;
+      width: 100%;
+      height: 312px;
+      flex-shrink: 0;
+      overflow: hidden;
+      background: radial-gradient(ellipse 90% 65% at 50% 30%, rgba(44, 96, 214, 0.38) 0%, rgba(7, 16, 44, 0.94) 85%);
     }
-    .gap-rank { position: absolute; left: 142px; top: 110px; padding: 4px 10px; border-radius: 999px; background: var(--ice-faint); border: 1px solid var(--ice-soft); color: #d8f3ff; font-size: 15px; font-weight: 800; }
-    .gap-self-avatar { position: absolute; left: 20px; top: 20px; width: 108px; height: 108px; border: 4px solid var(--ice); border-radius: 50%; overflow: hidden; background: rgba(63,146,188,.18); }
-    .gap-self-avatar img { width: 100%; height: 100%; object-fit: cover; display: none; border-radius: 50%; }
-    .gap-self-avatar img.avatar-frame,
-    .gap-defense-avatar img.avatar-frame { position: absolute; inset: 0; z-index: 5; width: 100%; height: 100%; object-fit: contain; border-radius: 0; pointer-events: none; }
-    .gap-avatar-fallback { position: absolute; inset: 0; display: grid; place-items: center; color: white; font-size: 28px; font-weight: 900; }
-    .gap-name { position: absolute; left: 142px; right: 10px; top: 25px; overflow: hidden; white-space: nowrap; font-size: 27px; font-weight: 900; text-shadow: 0 2px 4px #062238; }
-    .gap-score { position: absolute; left: 142px; right: 10px; top: 66px; text-align: left; font: 700 34px/1.1 "Source Han Serif CN", Georgia, serif; font-variant-numeric: tabular-nums; text-shadow: 0 2px 4px #062238; }
-    .gap-points { position: absolute; left: 20px; right: 20px; top: 148px; height: 76px; display: grid; grid-template-columns: 128px minmax(0,1fr); column-gap: 18px; font-variant-numeric: tabular-nums; text-shadow: 0 2px 4px #062238; }
-    .gap-point-mini { display: grid; grid-template-columns: 1fr; grid-template-rows: repeat(2, 28px); align-content: center; gap: 2px; color: white; text-align: left; }
-    .gap-point-mini > div { display: grid; grid-template-columns: 50px minmax(0,1fr); align-items: baseline; }
-    .gap-point-mini span { color: var(--ice); font-size: 11px; font-weight: 900; letter-spacing: 1px; }
-    .gap-point-mini strong { margin-left: 6px; font: 700 21px/1 "Source Han Serif CN", Georgia, serif; }
-    .gap-point-total { min-width: 0; display: flex; align-items: center; }
-    .gap-point-total strong { display: block; overflow: hidden; white-space: nowrap; font: 700 44px/1 "Source Han Serif CN", Georgia, serif; }
-    .gap-target { position: absolute; left: 20px; right: 20px; top: 234px; height: 43px; display: grid; place-items: center; border-radius: 10px; background: var(--ice-faint); border: 1px solid var(--ice-soft); color: var(--target); font-size: 19px; font-weight: 900; text-shadow: 0 2px 4px #062238; }
-    .gap-tsumo { position: absolute; left: 20px; right: 20px; top: 290px; height: 43px; display: grid; grid-template-columns: 58px minmax(0,1fr); gap: 8px; align-items: center; }
-    .gap-tsumo span { color: #bfe9fb; font-size: 22px; font-weight: 900; text-align: right; text-shadow: 0 2px 4px #062238; }
-    .gap-tsumo strong { height: 34px; display: flex; align-items: center; justify-content: center; overflow: hidden; border: 1px solid var(--ice-soft); border-radius: 999px; background: var(--data-pill); color: white; font: 900 19px/1 "Source Han Serif CN", Georgia, serif; text-shadow: 0 2px 4px #062238; }
-    .gap-defense-list { position: absolute; left: 12px; right: 12px; top: 350px; display: grid; grid-template-rows: repeat(3, 184px); gap: 10px; }
-    .gap-defense-row { position: relative; min-height: 0; padding: 0; background: transparent; border: 0; box-shadow: none; }
-    .gap-defense-row:not(:last-child)::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: -6px; height: 1px; background: linear-gradient(90deg, transparent, var(--ice-soft) 16%, var(--ice-soft) 84%, transparent); }
-    .gap-defense-avatar { position: absolute; left: 10px; top: 22px; width: 88px; height: 88px; overflow: hidden; border: 3px solid var(--ice); border-radius: 50%; background: rgba(63,146,188,.18); }
-    .gap-defense-avatar img { width: 100%; height: 100%; object-fit: cover; display: none; border-radius: 50%; }
-    .gap-defense-avatar .gap-avatar-fallback { font-size: 22px; }
-    .gap-defense-name { position: absolute; left: 0; top: 119px; width: 108px; overflow: hidden; white-space: nowrap; text-align: center; color: white; font-size: 18px; font-weight: 900; text-shadow: 0 2px 4px #062238; }
-    .gap-defense-line { position: absolute; left: 116px; right: 0; height: 44px; display: grid; grid-template-columns: 56px minmax(0,1fr); column-gap: 8px; align-items: center; min-width: 0; white-space: nowrap; }
-    .gap-defense-line.ron-line { top: 25px; }
-    .gap-defense-line.drop-line { top: 82px; }
-    .gap-defense-label { color: #c8efff; font-size: 22px; font-weight: 900; line-height: 1; text-align: right; text-shadow: 0 2px 4px #062238; }
-    .gap-defense-line strong { box-sizing: border-box; display: flex; align-items: center; justify-content: center; width: 100%; min-width: 0; height: 34px; margin: 0; padding: 0 8px; overflow: hidden; border: 1px solid var(--ice-soft); border-radius: 999px; background: var(--data-pill); color: white; font: 900 19px/1 "Source Han Serif CN", Georgia, serif; text-shadow: 0 2px 4px #062238; }
-    .gap-waiting { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,.82); font-size: 18px; text-shadow: 0 2px 5px #062238; }
+
+    .rev-shell .hero-portrait {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 18%;
+      transform: scale(1.06);
+      transform-origin: center 20%;
+    }
+
+    .rev-shell .hero-scrim {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      background: linear-gradient(
+        180deg,
+        rgba(5, 11, 28, 0.14) 0%,
+        transparent 24%,
+        rgba(7, 18, 50, 0.12) 56%,
+        rgba(7, 18, 50, 0.88) 86%,
+        #071232 100%
+      );
+      pointer-events: none;
+    }
+
+    /* 下半 2/3 紧凑饱满排布 */
+    .rev-shell .rev-body {
+      position: relative;
+      z-index: 5;
+      flex: 1;
+      margin-top: -42px;
+      padding: 0 16px 18px;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* #2 昵称 */
+    .rev-shell .player-name {
+      padding: 0 2px;
+      font-size: 30px;
+      font-weight: 900;
+      letter-spacing: 0.8px;
+      line-height: 1.18;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
+    }
+
+    /* #3 目标：紧跟昵称，醒目直观 */
+    .rev-shell .goal-strip {
+      margin-top: 10px;
+      padding: 10px 13px;
+      display: flex;
+      align-items: baseline;
+      gap: 9px;
+      background: linear-gradient(90deg, rgba(223, 192, 115, 0.22) 0%, rgba(223, 192, 115, 0.04) 100%);
+      border-left: 3px solid var(--gold-bright);
+    }
+
+    .rev-shell .goal-prefix {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 1.2px;
+      color: var(--gold);
+      flex-shrink: 0;
+    }
+
+    .rev-shell .goal-text {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 1.4px;
+      line-height: 1.12;
+      color: var(--gold-bright);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* #4a 自摸条件：紧凑分隔，清晰有力 */
+    .rev-shell .tsumo-row {
+      margin-top: 14px;
+      padding: 12px 4px 13px;
+      border-top: 1px solid var(--hairline);
+      border-bottom: 1px solid var(--hairline);
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .rev-shell .tsumo-label {
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 1.6px;
+      color: var(--gold);
+      flex-shrink: 0;
+    }
+
+    .rev-shell .tsumo-val {
+      font-family: var(--font-mono);
+      font-size: 23px;
+      font-weight: 700;
+      line-height: 1;
+      letter-spacing: 0.6px;
+      font-variant-numeric: tabular-nums;
+      color: #f4f7ff;
+    }
+
+    .rev-shell .tsumo-val.empty {
+      color: rgba(202, 214, 236, 0.24);
+    }
+
+    /* #4b & #5 三家对手满幅立绘横条：与观战分数栏同源暗影融图，画面饱满无空洞 */
+    .rev-shell .opp-list {
+      margin-top: 12px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .rev-shell .opp-band {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+      border-radius: 6px;
+      background: #08153a;
+      border: 1px solid rgba(223, 192, 115, 0.22);
+      display: flex;
+      align-items: center;
+    }
+
+    /* 左侧大面积立绘通过 Alpha 羽化遮罩 + 暗影渐变丝滑融入右侧夜空（绝无硬边） */
+    .rev-shell .opp-art-layer {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      -webkit-mask-image: linear-gradient(
+        90deg,
+        rgba(0, 0, 0, 1) 0%,
+        rgba(0, 0, 0, 0.94) 22%,
+        rgba(0, 0, 0, 0.48) 44%,
+        rgba(0, 0, 0, 0.08) 58%,
+        rgba(0, 0, 0, 0) 66%
+      );
+      mask-image: linear-gradient(
+        90deg,
+        rgba(0, 0, 0, 1) 0%,
+        rgba(0, 0, 0, 0.94) 22%,
+        rgba(0, 0, 0, 0.48) 44%,
+        rgba(0, 0, 0, 0.08) 58%,
+        rgba(0, 0, 0, 0) 66%
+      );
+    }
+
+    .rev-shell .opp-art-layer img {
+      width: 72%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 34% 18%;
+    }
+
+    .rev-shell .opp-art-fallback {
+      position: absolute;
+      left: 16px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 56px;
+      height: 56px;
+      border-radius: 50%;
+      background: rgba(223, 192, 115, 0.1);
+      border: 1px solid rgba(223, 192, 115, 0.32);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--gold);
+    }
+
+    .rev-shell .opp-scrim {
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      background:
+        linear-gradient(260deg,
+          rgba(6, 13, 34, 0.94) 0%,
+          rgba(7, 16, 42, 0.78) 44%,
+          rgba(7, 16, 42, 0.28) 64%,
+          transparent 82%);
+      pointer-events: none;
+    }
+
+    /* 右侧信息区：放大昵称与荣和/放铳字号，直播小屏也清晰可读 */
+    .rev-shell .opp-content {
+      position: relative;
+      z-index: 3;
+      width: 100%;
+      padding: 10px 14px 10px 68px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      justify-content: center;
+      gap: 9px;
+      text-align: right;
+    }
+
+    .rev-shell .opp-name {
+      max-width: 100%;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 0.4px;
+      color: #ffffff;
+      line-height: 1.15;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, 0.92);
+    }
+
+    .rev-shell .opp-conds {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+
+    .rev-shell .cond-line {
+      display: inline-flex;
+      align-items: baseline;
+      justify-content: flex-end;
+      gap: 9px;
+      line-height: 1;
+    }
+
+    .rev-shell .cond-lbl {
+      font-size: 13.5px;
+      font-weight: 600;
+      letter-spacing: 0.8px;
+      color: rgba(208, 222, 246, 0.78);
+      text-shadow: 0 1px 8px rgba(0, 0, 0, 0.85);
+    }
+
+    .rev-shell .cond-num {
+      min-width: 56px;
+      text-align: right;
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: #edf3ff;
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+    }
+
+    .rev-shell .cond-line.empty .cond-lbl {
+      opacity: 0.42;
+    }
+
+    .rev-shell .cond-line.empty .cond-num {
+      color: rgba(186, 202, 232, 0.28);
+      font-weight: 400;
+    }
+    .rev-shell .rev-body { min-height: 0; }
+    .rev-shell .tsumo-val { min-width: 0; text-align: right; white-space: nowrap; }
+    .rev-shell .opp-conds, .rev-shell .cond-line { max-width: 100%; }
+    .rev-shell .cond-lbl { flex-shrink: 0; }
+    .rev-shell .cond-num { white-space: nowrap; }
+    .rev-shell .rev-waiting { position: absolute; inset: 0; display: grid; place-items: center; color: #f4f7ff; }
+    .rev-shell [hidden] { display: none !important; }
     .number-current, .number-previous { position: absolute; inset: 0; display: block; white-space: nowrap; }
     .number-previous { pointer-events: none; }
     .point-unit { margin-left: 4px; font-size: .52em; font-weight: 700; }
@@ -280,7 +563,23 @@ public static class ObsOverlayPage
     <div id="titles"><div id="department"></div><div id="match"></div></div>
     <img id="bottom-left" alt="">
     <section id="players"></section>
-    <section id="gap-panel"></section>
+    <section id="gap-panel">
+      <aside class="rev-shell">
+        <div class="rev-inner">
+          <div class="hero-stage">
+            <img class="hero-portrait" alt="" hidden>
+            <div class="hero-scrim"></div>
+          </div>
+          <div class="rev-body" hidden>
+            <div class="player-name"></div>
+            <div class="goal-strip"><span class="goal-prefix">目标</span><span class="goal-text"></span></div>
+            <div class="tsumo-row"><span class="tsumo-label">自摸</span><span class="tsumo-val"></span></div>
+            <div class="opp-list"></div>
+          </div>
+          <div class="rev-waiting">等待观战数据</div>
+        </div>
+      </aside>
+    </section>
     <section id="sixiang-cards"><div id="sixiang-list"></div></section>
   </main>
   <script>
@@ -294,7 +593,7 @@ public static class ObsOverlayPage
     const playersRoot = document.getElementById('players');
     const gapPanel = document.getElementById('gap-panel');
     const playerNodes = [];
-    let gapNodes;
+    const gapNodes = createReversalView();
     const previewMode = new URLSearchParams(location.search).get('preview') === '1';
     const scoreDeltaFormat = new Intl.NumberFormat('zh-CN', {
       signDisplay: 'exceptZero', maximumFractionDigits: 1, useGrouping: false
@@ -377,55 +676,38 @@ public static class ObsOverlayPage
       return { root, value };
     }
 
-    function makeOpponentRow() {
-      const root = document.createElement('div'); root.className = 'gap-defense-row';
-      const avatarShell = document.createElement('div'); avatarShell.className = 'gap-defense-avatar';
-      const avatar = document.createElement('img'); avatar.alt = '';
-      const avatarFrame = document.createElement('img'); avatarFrame.className = 'avatar-frame'; avatarFrame.alt = '';
-      const fallback = document.createElement('span'); fallback.className = 'gap-avatar-fallback';
-      avatarShell.append(avatar, fallback, avatarFrame);
-      const name = document.createElement('div'); name.className = 'gap-defense-name';
-      const ron = makeOpponentLine('荣和');
-      ron.root.classList.add('ron-line');
-      const drop = makeOpponentLine('放铳');
-      drop.root.classList.add('drop-line');
-      root.append(avatarShell, name, ron.root, drop.root);
-      return { root, avatarShell, avatar, avatarFrame, fallback, name, ron, drop };
+    function createReversalView() {
+      const list = gapPanel.querySelector('.opp-list');
+      const rows = Array.from({ length: 3 }, () => {
+        const band = document.createElement('article');
+        band.className = 'opp-band';
+        band.innerHTML = `
+          <div class="opp-art-layer"><img alt="" hidden><div class="opp-art-fallback"></div></div>
+          <div class="opp-scrim"></div>
+          <div class="opp-content">
+            <div class="opp-name"></div>
+            <div class="opp-conds">
+              <div class="cond-line"><span class="cond-lbl">荣和</span><span class="cond-num"></span></div>
+              <div class="cond-line"><span class="cond-lbl">放铳</span><span class="cond-num"></span></div>
+            </div>
+          </div>`;
+        const image = band.querySelector('img');
+        const fallback = band.querySelector('.opp-art-fallback');
+        image.addEventListener('error', () => { image.hidden = true; fallback.hidden = false; });
+        list.append(band);
+        return {
+          band, image, fallback, name: band.querySelector('.opp-name'),
+          conditions: band.querySelectorAll('.cond-line')
+        };
+      });
+      const hero = gapPanel.querySelector('.hero-portrait');
+      hero.addEventListener('error', () => { hero.hidden = true; });
+      return {
+        rows, hero, name: gapPanel.querySelector('.player-name'), body: gapPanel.querySelector('.rev-body'),
+        target: gapPanel.querySelector('.goal-text'), tsumo: gapPanel.querySelector('.tsumo-val'),
+        waiting: gapPanel.querySelector('.rev-waiting')
+      };
     }
-
-    function makeGapCard() {
-      const root = document.createElement('article'); root.className = 'gap-card';
-      const rank = document.createElement('div'); rank.className = 'gap-rank';
-      const avatarShell = document.createElement('div'); avatarShell.className = 'gap-self-avatar';
-      const avatar = document.createElement('img'); avatar.alt = '';
-      const avatarFrame = document.createElement('img'); avatarFrame.className = 'avatar-frame'; avatarFrame.alt = '';
-      const avatarFallback = document.createElement('span'); avatarFallback.className = 'gap-avatar-fallback';
-      avatarShell.append(avatar, avatarFallback, avatarFrame);
-      const name = document.createElement('div'); name.className = 'gap-name';
-      const score = document.createElement('div'); score.className = 'gap-score';
-      const points = document.createElement('div'); points.className = 'gap-points';
-      const pointMini = document.createElement('div'); pointMini.className = 'gap-point-mini';
-      const start = document.createElement('div'); start.innerHTML = '<span>START</span><strong></strong>';
-      const game = document.createElement('div'); game.innerHTML = '<span>GAME</span><strong></strong>';
-      pointMini.append(start, game);
-      const pointTotal = document.createElement('div'); pointTotal.className = 'gap-point-total';
-      const pointTotalValue = document.createElement('strong');
-      pointTotal.append(pointTotalValue);
-      points.append(pointMini, pointTotal);
-      const target = document.createElement('div'); target.className = 'gap-target';
-      const tsumo = document.createElement('div'); tsumo.className = 'gap-tsumo';
-      const tsumoLabel = document.createElement('span'); tsumoLabel.textContent = '自摸';
-      const tsumoValue = document.createElement('strong');
-      tsumo.append(tsumoLabel, tsumoValue);
-      const defenseList = document.createElement('div'); defenseList.className = 'gap-defense-list';
-      const defenseRows = [makeOpponentRow(), makeOpponentRow(), makeOpponentRow()];
-      defenseRows.forEach(row => defenseList.append(row.root));
-      const waiting = document.createElement('div'); waiting.className = 'gap-waiting'; waiting.textContent = '等待观战数据';
-      root.append(rank, avatarShell, name, score, points, target, tsumo, defenseList, waiting);
-      gapPanel.append(root);
-      return { root, rank, avatar, avatarFrame, avatarFallback, avatarShell, name, score, points, startValue: start.querySelector('strong'), gameValue: game.querySelector('strong'), totalValue: pointTotalValue, target, tsumo, tsumoValue, defenseList, defenseRows, waiting };
-    }
-    gapNodes = makeGapCard();
 
     function applyAsset(element, hasImage, url, version) {
       if (!hasImage) { element.style.display = 'none'; element.removeAttribute('src'); return; }
@@ -445,83 +727,56 @@ public static class ObsOverlayPage
       }
     }
 
-    function applyGapAvatar(image, frame, fallback, shell, player) {
-      const hasAvatar = player && player.hasAvatar && !player.transparentAvatar;
-      applyAsset(image, hasAvatar, `/asset/avatar-${player ? player.seat : 0}`, player && player.avatarVersion);
-      fallback.textContent = player && player.nickname ? [...player.nickname][0] : '?';
-      fallback.style.display = hasAvatar ? 'none' : 'grid';
-      applyAvatarFrame(frame, shell, player);
+    function applyReversalPortrait(image, player, fallback) {
+      const show = player?.hasAvatar && !player.transparentAvatar;
+      const previousSrc = image.getAttribute('src');
+      applyAsset(image, show, `/asset/avatar-${player?.seat ?? 0}`, player?.avatarVersion);
+      if (!show || previousSrc !== image.getAttribute('src')) image.hidden = !show;
+      if (fallback) fallback.hidden = !image.hidden;
     }
 
-    function fitGapName(element, text) {
-      element.textContent = text || '';
-      let size = 25;
-      element.style.fontSize = `${size}px`;
-      while (element.scrollWidth > element.clientWidth && size > 13) {
-        size -= 1;
-        element.style.fontSize = `${size}px`;
-      }
-    }
-
-    function fitOpponentValue(element, text) {
-      element.textContent = text || '';
-      let size = 19;
-      element.style.fontSize = `${size}px`;
-      while (element.scrollWidth > element.clientWidth && size > 16) {
-        size -= 1;
-        element.style.fontSize = `${size}px`;
-      }
-    }
-
-    function fitOpponentName(element, text) {
-      element.textContent = text || '';
-      let size = 18;
-      element.style.fontSize = `${size}px`;
-      while (element.scrollWidth > element.clientWidth && size > 12) {
-        size -= 1;
-        element.style.fontSize = `${size}px`;
+    function setReversalCondition(element, raw) {
+      const text = String(raw ?? '').trim();
+      const empty = !text || text === '-' || text === '—';
+      element.textContent = empty ? '—' : text;
+      const line = element.closest('.cond-line');
+      (line || element).classList.toggle('empty', empty);
+      element.style.fontSize = '';
+      let size = Number.parseFloat(getComputedStyle(element).fontSize);
+      const container = line || element;
+      while (container.scrollWidth > container.clientWidth && size > 11) {
+        element.style.fontSize = `${--size}px`;
       }
     }
 
     function renderGapPanel(state) {
-      const players = state.players || [];
-      const bySeat = new Map(players.map(player => [Number(player.seat), player]));
-      const reversal = state.selectedReversal || null;
-      const seat = reversal ? Number(reversal.seat) : Number(state.gapSelectedSeat || 0);
-      const player = bySeat.get(seat) || { seat, nickname: '', score: 0 };
+      const bySeat = new Map((state.players || []).map(player => [Number(player.seat), player]));
+      const reversal = state.selectedReversal;
+      const player = bySeat.get(Number(reversal?.seat ?? state.gapSelectedSeat ?? 0));
       const nodes = gapNodes;
-      fitGapName(nodes.name, player.nickname);
-      nodes.score.textContent = Number(player.score || 0).toLocaleString('zh-CN');
-      applyGapAvatar(nodes.avatar, nodes.avatarFrame, nodes.avatarFallback, nodes.avatarShell, player);
-
-      nodes.waiting.style.display = reversal ? 'none' : 'grid';
-      nodes.defenseList.style.display = 'none';
-      nodes.target.style.display = reversal ? 'grid' : 'none';
-      nodes.tsumo.style.display = reversal ? 'grid' : 'none';
-      nodes.rank.style.display = reversal ? 'block' : 'none';
-      nodes.points.style.display = reversal && state.showTotalPoints ? 'grid' : 'none';
-      nodes.score.style.display = reversal ? 'block' : 'none';
+      applyReversalPortrait(nodes.hero, player);
+      nodes.waiting.hidden = !!reversal;
+      nodes.body.hidden = !reversal;
       if (!reversal) return;
 
-      nodes.rank.textContent = `当前第 ${Number(reversal.rank)} 位`;
-      nodes.startValue.textContent = signed(reversal.startPoints);
-      nodes.gameValue.textContent = signed(reversal.currentPoints);
-      nodes.totalValue.textContent = `${signed(reversal.projectedTotalPoints)}pt`;
-      nodes.target.textContent = `目标：${reversal.targetLabel || '逆转上一位'}`;
-      fitOpponentValue(nodes.tsumoValue, reversal.targetSeat === null
+      nodes.name.textContent = player?.nickname || '—';
+      nodes.target.textContent = reversal.targetLabel || '逆转上一位';
+      setReversalCondition(nodes.tsumo, reversal.targetSeat === null
         ? (reversal.targetLabel === '保持前二' ? '任意和牌保持前二' : '任意和牌保持一位')
-        : (reversal.tsumo || '六倍役满仍不足'));
-      nodes.defenseList.style.display = 'grid';
+        : (reversal.tsumo || '六倍役满仍不足').toUpperCase());
+
       const opponents = reversal.opponentThresholds || [];
-      nodes.defenseRows.forEach((row, index) => {
-        const opponentState = opponents[index];
-        row.root.style.display = opponentState ? 'block' : 'none';
-        if (!opponentState) return;
-        const opponent = bySeat.get(Number(opponentState.opponentSeat));
-        applyGapAvatar(row.avatar, row.avatarFrame, row.fallback, row.avatarShell, opponent);
-        fitOpponentName(row.name, opponent && opponent.nickname);
-        fitOpponentValue(row.ron.value, opponentState.ronToTarget);
-        fitOpponentValue(row.drop.value, opponentState.dropWarning);
+      nodes.rows.forEach((row, index) => {
+        const threshold = opponents[index];
+        row.band.hidden = !threshold;
+        if (!threshold) return;
+        const opponent = bySeat.get(Number(threshold.opponentSeat));
+        const name = opponent?.nickname || `对手 ${index + 1}`;
+        row.name.textContent = name;
+        row.fallback.textContent = [...name][0];
+        applyReversalPortrait(row.image, opponent, row.fallback);
+        setReversalCondition(row.conditions[0].querySelector('.cond-num'), threshold.ronToTarget);
+        setReversalCondition(row.conditions[1].querySelector('.cond-num'), threshold.dropWarning);
       });
     }
 
@@ -885,7 +1140,7 @@ public static class ObsOverlayPage
         titles.style.top = `${Math.min(760, logoBottom + 18)}px`;
         department.textContent = state.department || '';
         matchText.textContent = state.matchText || '';
-        renderGapPanel(state);
+        if (gapConditions) renderGapPanel(state);
 
         for (let i = 0; i < playerNodes.length; i++) {
           const player = (state.players || [])[i];

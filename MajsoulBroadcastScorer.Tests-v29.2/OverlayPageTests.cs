@@ -141,7 +141,7 @@ public sealed class OverlayPageTests
         Assert.Contains("function fitName", ObsOverlayPage.Html);
         Assert.Contains("size > 10", ObsOverlayPage.Html);
         Assert.Contains("fitName(nodes.name, player.nickname)", ObsOverlayPage.Html);
-        var legacyCss = ObsOverlayPage.Html.Split("    #sixiang-cards {")[0];
+        var legacyCss = ObsOverlayPage.Html.Split("    .rev-shell {")[0];
         Assert.DoesNotContain("text-overflow: ellipsis", legacyCss);
     }
 
@@ -170,75 +170,47 @@ public sealed class OverlayPageTests
     }
 
     [Fact]
-    public void GapConditions_StayInsideLeftColumnAndHideCurrentSituationLayers()
+    public void ReversalCardMatchesTheReferenceCanvasAndHidesOtherLayers()
     {
-        Assert.Contains("state.layoutStyle === 'gapConditions'", ObsOverlayPage.Html);
-        Assert.Contains("#stage.gap-conditions #gap-panel", ObsOverlayPage.Html);
-        Assert.Contains("left: 0; top: 0; width: 370px; height: 1080px", ObsOverlayPage.Html);
-        Assert.Contains("#stage.gap-conditions #left-board", ObsOverlayPage.Html);
-        Assert.Contains("#stage.gap-conditions #titles", ObsOverlayPage.Html);
-        Assert.Contains("#stage.gap-conditions #players", ObsOverlayPage.Html);
-        Assert.DoesNotContain("gap-round", ObsOverlayPage.Html);
+        var html = ObsOverlayPage.Html;
+        var css = html[html.IndexOf("    .rev-shell {", StringComparison.Ordinal)..html.IndexOf("    .number-current", StringComparison.Ordinal)];
+        Assert.Contains("left: 12px;", css);
+        Assert.Contains("top: 188px;", css);
+        Assert.Contains("width: 268px;", css);
+        Assert.Contains("height: 874px;", css);
+        Assert.Contains("height: 312px;", css);
+        Assert.Contains("calc(100% - 24px)", css);
+        Assert.Contains("clip-path: polygon", css);
+        Assert.Contains("mask-image: linear-gradient", css);
+        Assert.Contains(".rev-shell .opp-scrim", css);
+        Assert.Contains("#stage.gap-conditions #left-board", html);
+        Assert.Contains("#stage.gap-conditions #titles", html);
+        Assert.Contains("#stage.gap-conditions #players", html);
+        Assert.DoesNotContain("preview-toolbar", html);
+        Assert.DoesNotContain("preview-backdrop", html);
     }
 
     [Fact]
-    public void GapConditions_UseThreeOpponentRowsAndAdaptiveValues()
+    public void ReversalCardBindsOnlyTheSelectedPlayerAndConditionFields()
     {
-        Assert.Contains("gap-defense-avatar", ObsOverlayPage.Html);
-        Assert.Contains("reversal.opponentThresholds", ObsOverlayPage.Html);
-        Assert.Contains("applyGapAvatar(row.avatar", ObsOverlayPage.Html);
-        Assert.Contains("fitOpponentValue(row.drop.value", ObsOverlayPage.Html);
-        Assert.Contains("fitOpponentValue(row.ron.value", ObsOverlayPage.Html);
-        Assert.Contains("fitOpponentValue(nodes.tsumoValue", ObsOverlayPage.Html);
-        Assert.Contains("gap-defense-name", ObsOverlayPage.Html);
-        Assert.Contains("fitOpponentName(row.name, opponent && opponent.nickname)", ObsOverlayPage.Html);
-        Assert.Contains("element.scrollWidth > element.clientWidth", ObsOverlayPage.Html);
-        Assert.Contains("size > 16", ObsOverlayPage.Html);
+        var html = ObsOverlayPage.Html;
+        var renderStart = html.IndexOf("function renderGapPanel", StringComparison.Ordinal);
+        var renderEnd = html.IndexOf("function place", renderStart, StringComparison.Ordinal);
+        var render = html[renderStart..renderEnd];
+        Assert.Contains("state.selectedReversal", render);
+        Assert.Contains("reversal.targetLabel", render);
+        Assert.Contains("reversal.tsumo", render);
+        Assert.Contains("reversal.opponentThresholds", render);
+        Assert.Contains("threshold.ronToTarget", render);
+        Assert.Contains("threshold.dropWarning", render);
+        Assert.Contains("applyReversalPortrait(row.image, opponent", render);
+        Assert.Contains("text === '-' || text === '—'", html);
+        Assert.DoesNotContain("reversal.rank", render);
+        Assert.DoesNotContain("projectedTotalPoints", render);
+        Assert.DoesNotContain("player.score", render);
+        Assert.DoesNotContain("gap-point-total", html);
+        Assert.DoesNotContain("gap-rank", html);
     }
-
-    [Fact]
-    public void GapConditions_RenderOnlySelectedPlayerWithoutSeatOrRiichiMarker()
-    {
-        var renderStart = ObsOverlayPage.Html.IndexOf("function renderGapPanel", StringComparison.Ordinal);
-        var renderEnd = ObsOverlayPage.Html.IndexOf("function place", renderStart, StringComparison.Ordinal);
-        var renderGapPanel = ObsOverlayPage.Html[renderStart..renderEnd];
-
-        Assert.Contains("const reversal = state.selectedReversal", ObsOverlayPage.Html);
-        Assert.Contains("gapNodes = makeGapCard()", ObsOverlayPage.Html);
-        Assert.DoesNotContain("gap-self-wind", ObsOverlayPage.Html);
-        Assert.DoesNotContain("gapNodes.push(makeGapCard", ObsOverlayPage.Html);
-        Assert.DoesNotContain("classList.toggle('riichi'", renderGapPanel);
-    }
-
-    [Fact]
-    public void GapConditions_AreTallTransparentAndHaveNoLeftAccentLine()
-    {
-        var cardStart = ObsOverlayPage.Html.IndexOf(".gap-card {", StringComparison.Ordinal);
-        var cardEnd = ObsOverlayPage.Html.IndexOf(".gap-rank", cardStart, StringComparison.Ordinal);
-        var cardCss = ObsOverlayPage.Html[cardStart..cardEnd];
-
-        Assert.Contains("height: 1056px", cardCss);
-        Assert.Contains("background: transparent", cardCss);
-        Assert.Contains("border: 0", cardCss);
-        Assert.Contains("box-shadow: none", cardCss);
-        Assert.DoesNotContain("border-left", cardCss);
-        Assert.Contains("grid-template-rows: repeat(3", ObsOverlayPage.Html);
-        Assert.Contains("makeOpponentLine('荣和')", ObsOverlayPage.Html);
-        Assert.Contains("makeOpponentLine('放铳')", ObsOverlayPage.Html);
-        Assert.Contains("ron.root.classList.add('ron-line')", ObsOverlayPage.Html);
-        Assert.Contains("drop.root.classList.add('drop-line')", ObsOverlayPage.Html);
-        Assert.Contains("tsumo.className = 'gap-tsumo'", ObsOverlayPage.Html);
-        Assert.Contains("grid-template-columns: 56px minmax(0,1fr)", ObsOverlayPage.Html);
-        Assert.Contains(".gap-defense-line.ron-line { top: 25px; }", ObsOverlayPage.Html);
-        Assert.Contains(".gap-defense-line.drop-line { top: 82px; }", ObsOverlayPage.Html);
-        Assert.Contains("padding: 0; background: transparent; border: 0; box-shadow: none", ObsOverlayPage.Html);
-        Assert.Contains(".gap-defense-row:not(:last-child)::after", ObsOverlayPage.Html);
-        Assert.Contains(".gap-defense-label { color: #c8efff; font-size: 22px", ObsOverlayPage.Html);
-        Assert.Contains("font: 900 19px/1", ObsOverlayPage.Html);
-        Assert.Contains("width: 100%; min-width: 0; height: 34px", ObsOverlayPage.Html);
-        Assert.Contains("border-radius: 999px; background: var(--data-pill)", ObsOverlayPage.Html);
-    }
-
     [Fact]
     public void PointSummary_UsesSmallStartAndGameWithLargestTotal()
     {
@@ -247,12 +219,10 @@ public sealed class OverlayPageTests
         Assert.DoesNotContain("textContent = 'TOTAL'", ObsOverlayPage.Html);
         Assert.Contains("nodes.startValue.textContent", ObsOverlayPage.Html);
         Assert.Contains("nodes.gameValue.textContent", ObsOverlayPage.Html);
-        Assert.Contains("nodes.startValue.textContent = signed(reversal.startPoints)", ObsOverlayPage.Html);
-        Assert.Contains("nodes.gameValue.textContent = signed(reversal.currentPoints)", ObsOverlayPage.Html);
+
         Assert.Contains("nodes.startValue.textContent = signed(player.startPoints)", ObsOverlayPage.Html);
         Assert.Contains("nodes.gameValue.textContent = signed(player.gamePoints)", ObsOverlayPage.Html);
-        Assert.Contains("grid-template-columns: 128px minmax(0,1fr)", ObsOverlayPage.Html);
-        Assert.Contains("nodes.points.style.display = reversal && state.showTotalPoints ? 'grid' : 'none'", ObsOverlayPage.Html);
+
         Assert.Contains("#stage.vertical-avatar .score { left: 0; right: 0; top: 29px; height: 53px; color: white; text-align: left", ObsOverlayPage.Html);
         Assert.Contains("#stage.vertical-avatar .point-split { position: absolute; left: 0; right: 0; top: 159px", ObsOverlayPage.Html);
         Assert.Contains("#stage.vertical-avatar .point-cell { min-width: 0; display: grid; grid-template-columns: 55px minmax(0,1fr)", ObsOverlayPage.Html);
@@ -262,13 +232,7 @@ public sealed class OverlayPageTests
         Assert.Contains("#stage.vertical-avatar .total { left: 0; right: 0; top: 88px; height: 65px", ObsOverlayPage.Html);
         Assert.Contains("font-size: 44px", ObsOverlayPage.Html);
         Assert.Contains("stage.classList.contains('brand-avatar') ? 43 : verticalAvatar ? 46 : 29", ObsOverlayPage.Html);
-        Assert.Contains(".gap-score { position: absolute; left: 142px; right: 10px; top: 66px; text-align: left", ObsOverlayPage.Html);
-        Assert.Contains("grid-template-rows: repeat(2, 28px); align-content: center; gap: 2px", ObsOverlayPage.Html);
-        Assert.Contains("font: 700 21px/1", ObsOverlayPage.Html);
-        Assert.Contains(".gap-point-total { min-width: 0; display: flex; align-items: center; }", ObsOverlayPage.Html);
-        Assert.Contains("font: 700 44px/1", ObsOverlayPage.Html);
-        Assert.Contains("grid-template-rows: repeat(3, 184px); gap: 10px", ObsOverlayPage.Html);
-        Assert.Contains("目标：${reversal.targetLabel", ObsOverlayPage.Html);
+
     }
 
     [Fact]
