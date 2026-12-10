@@ -183,9 +183,9 @@ public sealed class OverlayPageTests
         Assert.Contains("clip-path: polygon", css);
         Assert.Contains("mask-image: linear-gradient", css);
         Assert.Contains(".rev-shell .opp-scrim", css);
-        Assert.Contains("#stage.gap-conditions #left-board", html);
-        Assert.Contains("#stage.gap-conditions #titles", html);
-        Assert.Contains("#stage.gap-conditions #players", html);
+        Assert.Contains("#stage.sixiang-reversal #left-board", html);
+        Assert.Contains("#stage.sixiang-reversal #titles", html);
+        Assert.Contains("#stage.sixiang-reversal #players", html);
         Assert.DoesNotContain("preview-toolbar", html);
         Assert.DoesNotContain("preview-backdrop", html);
     }
@@ -194,7 +194,7 @@ public sealed class OverlayPageTests
     public void ReversalCardBindsOnlyTheSelectedPlayerAndConditionFields()
     {
         var html = ObsOverlayPage.Html;
-        var renderStart = html.IndexOf("function renderGapPanel", StringComparison.Ordinal);
+        var renderStart = html.IndexOf("function renderSixiangReversal", StringComparison.Ordinal);
         var renderEnd = html.IndexOf("function place", renderStart, StringComparison.Ordinal);
         var render = html[renderStart..renderEnd];
         Assert.Contains("state.selectedReversal", render);
@@ -208,8 +208,10 @@ public sealed class OverlayPageTests
         Assert.DoesNotContain("reversal.rank", render);
         Assert.DoesNotContain("projectedTotalPoints", render);
         Assert.DoesNotContain("player.score", render);
-        Assert.DoesNotContain("gap-point-total", html);
-        Assert.DoesNotContain("gap-rank", html);
+        Assert.DoesNotContain("gap-point-total", render);
+        Assert.DoesNotContain("gap-rank", render);
+        Assert.Contains("<section id=\"gap-panel\"></section>", html);
+        Assert.Contains("<section id=\"sixiang-reversal\">", html);
     }
 
     [Fact]

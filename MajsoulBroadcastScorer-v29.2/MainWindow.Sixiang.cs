@@ -14,6 +14,7 @@ namespace MajsoulBroadcastScorer.V27;
 public partial class MainWindow
 {
     private const string SixiangStyleName = "四象战·纯选手框";
+    private const string SixiangReversalStyleName = "四象战·逆转分析";
     private static readonly KeyValuePair<SixiangNumber, string>[] SixiangNumbers =
     [
         new(SixiangNumber.GamePoints, "本场精算点"),
@@ -24,15 +25,16 @@ public partial class MainWindow
         new(SixiangNumber.Hidden, "隐藏（不显示副行）")
     ];
 
-    private readonly ScoreDeltaLedger _sixiangLedger = new(
-        Path.Combine(AppContext.BaseDirectory, "reports", "sixiang-points.json"), 4, calculationPoints: true);
+    private readonly SixiangPointBook _sixiangPointBook = new(
+        Path.Combine(AppContext.BaseDirectory, "reports", "sixiang-points.json"));
     private readonly Dictionary<(string Contest, long Account), (string Text, decimal Recorded)> _sixiangDrafts = [];
     private string? _sixiangError;
     private long _portraitChangeVersion;
     private long _portraitSavedVersion;
     private bool IsSixiang => _stylePublication.PublishedStyle == OverlayLayoutStyle.SixiangCards;
-    private bool UsesSixiangPortrait => _stylePublication.PublishedStyle is
-        OverlayLayoutStyle.SixiangCards or OverlayLayoutStyle.GapConditions;
+    private bool UsesSixiangPortrait => SixiangPointBook.Supports(_stylePublication.PublishedStyle);
+    private bool ShowsSixiangPrior => _stylePublication.PublishedStyle == OverlayLayoutStyle.SixiangReversal ||
+        IsSixiang && UsesSixiangNumber(SixiangNumber.TotalPoints);
 
     private bool UsesSixiangNumber(SixiangNumber number) =>
         _settings.SixiangPrimary == number || _settings.SixiangSecondary == number;
@@ -167,7 +169,7 @@ public partial class MainWindow
     {
         SixiangControls.Visibility = IsSixiang ? Visibility.Visible : Visibility.Collapsed;
         EventFrameControls.Visibility = UsesSixiangPortrait ? Visibility.Collapsed : Visibility.Visible;
-        if (!IsSixiang) return;
+        if (!UsesSixiangPortrait) return;
         ShowTotalCheckBox.Visibility = Visibility.Collapsed;
         OverlayStyleStatusText.Text = display.Players.Count == 4
             ? _sixiangError ?? _scoreDeltaSaveErrors.GetValueOrDefault(4) ?? "四象战 · 四人选手框"
@@ -176,11 +178,11 @@ public partial class MainWindow
 
     private void RecordSixiangPoints(BroadcastObserveState observe)
     {
-        if (!IsSixiang || !observe.Ended || observe.Players.Count != 4 ||
-            _settings.IsSettlementApplied(observe.GameUuid)) return;
+        if (!UsesSixiangPortrait || !observe.Ended || observe.Players.Count != 4) return;
         try
         {
-            _sixiangLedger.Record(_scoreDeltaContestByGame.GetValueOrDefault(observe.GameUuid, _settings.ContestId), observe);
+            _sixiangPointBook.Record(_stylePublication.PublishedStyle,
+                _scoreDeltaContestByGame.GetValueOrDefault(observe.GameUuid, _settings.ContestId), observe);
             _sixiangError = observe.Players.Any(player => player.AccountId <= 0)
                 ? "缺少选手账号，本半庄精算点未入账。" : null;
         }
@@ -194,18 +196,7 @@ public partial class MainWindow
     {
         try
         {
-            var contest = ResolveScoreDeltaContest(display, _sixiangLedger);
-            var adjustments = _settings.SixiangPointAdjustments.GetValueOrDefault(contest);
-            var legacyFinal = display.Ended && _settings.IsSettlementApplied(display.GameUuid)
-                ? ReversalConditionCalculator.CalculatePoints(display.Players.OrderBy(player => player.Seat)
-                    .Select(player => player.ApiScore ?? player.Score).ToArray())
-                : null;
-            return display.Players.Where(player => player.AccountId > 0).ToDictionary(player => player.AccountId, player =>
-            {
-                var baseline = adjustments is not null && adjustments.TryGetValue(player.AccountId, out var adjusted)
-                    ? adjusted : player.TotalPoints - (legacyFinal?[player.Seat] ?? 0m);
-                return baseline + _sixiangLedger.Total(contest, player.AccountId, display.GameUuid);
-            });
+            return _sixiangPointBook.GetPrior(display, ResolveSixiangContest(display), _settings);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or JsonException)
         {
@@ -217,7 +208,7 @@ public partial class MainWindow
     private void UpdateSixiangPriorEditor(PlayerEditorViewModel editor, LiveDisplayState display,
         DisplayPlayerState player, IReadOnlyDictionary<long, decimal> previous)
     {
-        editor.SixiangPriorVisibility = IsSixiang && display.Players.Count == 4 && UsesSixiangNumber(SixiangNumber.TotalPoints)
+        editor.SixiangPriorVisibility = ShowsSixiangPrior && display.Players.Count == 4
             ? Visibility.Visible : Visibility.Collapsed;
         editor.CanEditSixiangPrior = previous.TryGetValue(player.AccountId, out var prior);
         if (!editor.CanEditSixiangPrior)
@@ -225,22 +216,25 @@ public partial class MainWindow
             editor.SixiangPrior = "—";
             return;
         }
-        var key = (ResolveScoreDeltaContest(display, _sixiangLedger), player.AccountId);
+        var key = (ResolveSixiangContest(display), player.AccountId);
         editor.SixiangPrior = _sixiangDrafts.TryGetValue(key, out var draft) ? draft.Text : FormatSigned(prior);
     }
 
     private void StageSixiangPrior(PlayerEditorViewModel editor)
     {
-        if (!IsSixiang || !editor.CanEditSixiangPrior) return;
+        if (!ShowsSixiangPrior || !editor.CanEditSixiangPrior) return;
         var display = _reducer.Current;
         var player = display.Players.FirstOrDefault(item => item.Seat == editor.Seat);
         if (player is null || player.AccountId <= 0) return;
-        var contest = ResolveScoreDeltaContest(display, _sixiangLedger);
+        var contest = ResolveSixiangContest(display);
         var key = (contest, player.AccountId);
         var recorded = _sixiangDrafts.TryGetValue(key, out var draft) ? draft.Recorded
-            : _sixiangLedger.Total(contest, player.AccountId, display.GameUuid);
+            : _sixiangPointBook.RecordedPrior(contest, player.AccountId, display.GameUuid);
         _sixiangDrafts[key] = (editor.SixiangPrior, recorded);
     }
+
+    private string ResolveSixiangContest(LiveDisplayState display) => _sixiangPointBook.GetContest(display.GameUuid,
+        _scoreDeltaContestByGame.GetValueOrDefault(display.GameUuid, _settings.ContestId));
 
     private void ApplySixiangDrafts(V27Settings candidate)
     {
@@ -248,9 +242,7 @@ public partial class MainWindow
         {
             if (!TryParseDecimal(draft.Text, out var prior))
                 throw new InvalidDataException("此前累计精算点格式不正确。");
-            if (!candidate.SixiangPointAdjustments.TryGetValue(key.Contest, out var accounts))
-                candidate.SixiangPointAdjustments[key.Contest] = accounts = [];
-            accounts[key.Account] = Math.Round(prior, 1) - draft.Recorded;
+            SixiangPointBook.SetManualPrior(candidate, key.Contest, key.Account, prior, draft.Recorded);
         }
     }
 }

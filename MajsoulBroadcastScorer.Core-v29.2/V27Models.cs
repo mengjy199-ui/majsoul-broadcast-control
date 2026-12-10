@@ -31,7 +31,8 @@ public enum OverlayLayoutStyle
     VerticalMatch,
     FrierenVerticalAvatar,
     FrierenSanma,
-    SixiangCards
+    SixiangCards,
+    SixiangReversal
 }
 
 public enum SixiangNumber { GamePoints, TotalPoints, Score, GameDelta, TotalDelta, Hidden }

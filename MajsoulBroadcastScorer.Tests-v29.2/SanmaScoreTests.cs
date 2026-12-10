@@ -1,4 +1,5 @@
 using MajsoulBroadcastScorer.Core.V27;
+using MajsoulBroadcastScorer.V27.Services;
 
 namespace MajsoulBroadcastScorer.Tests.V27;
 
@@ -41,6 +42,84 @@ public sealed class SanmaScoreTests
         Assert.True(restored.UseDeltaCards);
         Assert.Equal(SixiangNumber.GamePoints, new V27Settings().SixiangPrimary);
         Assert.Equal(SixiangNumber.TotalPoints, new V27Settings().SixiangSecondary);
+    }
+
+    [Fact]
+    public void SixiangReversalUsesConfirmedCardPriorForTsumoAndRonWhileLegacyUsesItsOwnPoints()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var book = new SixiangPointBook(Path.Combine(directory.FullName, "sixiang-points.json"));
+            var settings = new V27Settings { OverlayStyle = OverlayLayoutStyle.SixiangCards };
+            long[] accounts = [101, 102, 103, 104];
+            Assert.True(book.Record(settings.OverlayStyle, "contest", Game("previous", accounts, [30000, 27000, 24000, 19000])));
+            settings.Players[3].TotalPoints = 200m;
+            var reducer = new LiveStateReducer(settings);
+            Assert.True(reducer.Apply(new BroadcastApiState { Observe = Game("live", accounts, [25000, 25000, 25000, 25000], ended: false) }, bindPlayerAccounts: true));
+            var display = reducer.Current;
+            var previous = book.GetPrior(display, "contest", settings);
+            var before = ObsReversalProjection.Create(display, 3, ReversalTargetMode.FirstPlace, previous);
+
+            SixiangPointBook.SetManualPrior(settings, "contest", 104, 22m, book.RecordedPrior("contest", 104, "live"));
+            settings = V27SettingsJson.Deserialize(V27SettingsJson.Serialize(settings));
+            settings.OverlayStyle = OverlayLayoutStyle.SixiangReversal;
+            settings = V27SettingsJson.Deserialize(V27SettingsJson.Serialize(settings));
+            Assert.Equal(OverlayLayoutStyle.SixiangReversal, settings.OverlayStyle);
+            var prior = book.GetPrior(display, "contest", settings);
+            var actual = Assert.IsType<ObsSelectedReversalState>(ObsReversalProjection.Create(display, 3, ReversalTargetMode.FirstPlace, prior));
+            var expected = ReversalConditionCalculator.AnalyzeSelected(display.Players.Select(player =>
+                new ReversalPlayerInput(player.Seat, player.Wind, player.Score, player.Seat == 3 ? 22m : previous[player.AccountId])).ToArray(),
+                display.Honba, display.RiichiSticks, 3, ReversalTargetMode.FirstPlace);
+
+            Assert.Equal(22m, actual.StartPoints);
+            Assert.Equal(expected.Tsumo?.Display, actual.Tsumo);
+            Assert.Equal(expected.DirectRon?.Display, actual.DirectRon);
+            Assert.Equal(expected.OpponentThresholds.Select(item => item.RonToTarget?.Display ?? "六倍役满仍不足"),
+                actual.OpponentThresholds.Select(item => item.RonToTarget));
+            Assert.NotEqual((before?.Tsumo, before?.DirectRon), (actual.Tsumo, actual.DirectRon));
+            Assert.Equal(200m, ObsReversalProjection.Create(display, 3, ReversalTargetMode.FirstPlace)?.StartPoints);
+            var withoutAccount = display with { Players = display.Players.Select(player =>
+                player.Seat == 3 ? player with { AccountId = 0 } : player).ToArray() };
+            Assert.Equal(200m, ObsReversalProjection.Create(withoutAccount, 3, ReversalTargetMode.FirstPlace, prior)?.StartPoints);
+        }
+        finally { directory.Delete(true); }
+    }
+
+    [Fact]
+    public void SixiangReversalRecordsFinalIntoTheSameBookAndExcludesItWhileDisplayed()
+    {
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var path = Path.Combine(directory.FullName, "sixiang-points.json");
+            var book = new SixiangPointBook(path);
+            long[] accounts = [104, 101, 102, 103];
+            int[] scores = [40000, 30000, 20000, 10000];
+            var final = Game("final", accounts, scores);
+            Assert.False(book.Record(OverlayLayoutStyle.GapConditions, "contest", final));
+            Assert.False(File.Exists(path));
+            Assert.True(book.Record(OverlayLayoutStyle.SixiangReversal, "contest", final));
+            book = new SixiangPointBook(path);
+            Assert.False(book.Record(OverlayLayoutStyle.SixiangCards, "contest", final));
+
+            var settings = new V27Settings { OverlayStyle = OverlayLayoutStyle.SixiangReversal, LastSettlementGameUuid = "final" };
+            settings.Players[0].TotalPoints = 900m;
+            var reducer = new LiveStateReducer(settings);
+            Assert.True(reducer.Apply(new BroadcastApiState { Observe = final }, bindPlayerAccounts: true));
+            var priorAtFinal = book.GetPrior(reducer.Current, "contest", settings);
+            Assert.Equal(0m, priorAtFinal[104]);
+            var expectedFinal = ReversalConditionCalculator.CalculatePoints(scores)[0];
+            Assert.Equal(expectedFinal, ObsReversalProjection.Create(reducer.Current, 0, ReversalTargetMode.FirstPlace, priorAtFinal)?.ProjectedTotalPoints);
+
+            settings.OverlayStyle = OverlayLayoutStyle.SixiangCards;
+            Assert.True(reducer.Apply(new BroadcastApiState
+            {
+                Observe = Game("next", [101, 102, 103, 104], [25000, 25000, 25000, 25000], ended: false)
+            }, bindPlayerAccounts: true));
+            Assert.Equal(expectedFinal, book.GetPrior(reducer.Current, "contest", settings)[104]);
+        }
+        finally { directory.Delete(true); }
     }
 
     [Fact]

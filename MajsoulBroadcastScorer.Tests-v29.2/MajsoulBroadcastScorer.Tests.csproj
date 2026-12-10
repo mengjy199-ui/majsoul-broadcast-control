@@ -20,6 +20,7 @@
     <Compile Include="..\MajsoulBroadcastScorer-v29.2\Services\SettingsStore.cs" Link="Services\SettingsStore.cs" />
     <Compile Include="..\MajsoulBroadcastScorer-v29.2\Services\ObsOverlayPage.cs" Link="Services\ObsOverlayPage.cs" />
     <Compile Include="..\MajsoulBroadcastScorer-v29.2\Services\ObsOverlayServer.cs" Link="Services\ObsOverlayServer.cs" />
+    <Compile Include="..\MajsoulBroadcastScorer-v29.2\Services\ObsReversalProjection.cs" Link="Services\ObsReversalProjection.cs" />
     <Compile Include="..\MajsoulBroadcastScorer-v29.2\Services\ClipboardRetry.cs" Link="Services\ClipboardRetry.cs" />
   </ItemGroup>
 </Project>

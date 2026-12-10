@@ -110,6 +110,7 @@ public partial class MainWindow : Window
         {
             OverlayLayoutStyle.GapConditions => "逆转分析",
             OverlayLayoutStyle.SixiangCards => SixiangStyleName,
+            OverlayLayoutStyle.SixiangReversal => SixiangReversalStyleName,
             _ => "选手卡"
         };
         InitializeSixiangControls();
@@ -508,6 +509,7 @@ public partial class MainWindow : Window
         {
             "逆转分析" => OverlayLayoutStyle.GapConditions,
             SixiangStyleName => OverlayLayoutStyle.SixiangCards,
+            SixiangReversalStyleName => OverlayLayoutStyle.SixiangReversal,
             _ => _settings.CardStyle(display.Players.Count)
         };
         _stylePublication.Select(style);
@@ -559,12 +561,17 @@ public partial class MainWindow : Window
     {
         var previewStyle = _stylePublication.PreviewStyle;
         VerticalMatchSettingsGroup.Visibility = previewStyle == OverlayLayoutStyle.VerticalMatch ? Visibility.Visible : Visibility.Collapsed;
-        GapSettingsGroup.Visibility = previewStyle == OverlayLayoutStyle.GapConditions
+        GapSettingsGroup.Visibility = previewStyle is OverlayLayoutStyle.GapConditions or OverlayLayoutStyle.SixiangReversal
             ? Visibility.Visible
             : Visibility.Collapsed;
         EventCopyGroup.Visibility = Visibility.Collapsed;
         LiveAssetsGroup.Visibility = Visibility.Collapsed;
-        OverlayStyleStatusText.Text = previewStyle == OverlayLayoutStyle.GapConditions ? "逆转分析 · 四人对局" : $"选手卡 · {_reducer.Current.Players.Count} 人";
+        OverlayStyleStatusText.Text = previewStyle switch
+        {
+            OverlayLayoutStyle.GapConditions => "逆转分析 · 四人对局",
+            OverlayLayoutStyle.SixiangReversal => "四象战·逆转分析 · 四人对局",
+            _ => $"选手卡 · {_reducer.Current.Players.Count} 人"
+        };
     }
 
 
@@ -593,7 +600,7 @@ public partial class MainWindow : Window
     private void UpdatePlayerEditors(LiveDisplayState display)
     {
         var scoreDeltaPlayers = IsSixiang ? 4 : ScoreDeltaPlayerCount(_stylePublication.PublishedStyle);
-        var sixiangPrior = IsSixiang && display.Players.Count == 4 && UsesSixiangNumber(SixiangNumber.TotalPoints)
+        var sixiangPrior = ShowsSixiangPrior && display.Players.Count == 4
             ? GetSixiangPrior(display) : [];
         var previousPoints = display.Players.Count == scoreDeltaPlayers ? GetScoreDeltaPreviousPoints(display) : [];
         if (PlayerEditorsControl.Items.Count != display.Players.Count)
@@ -619,7 +626,7 @@ public partial class MainWindow : Window
                 }
                 else
                 {
-                    editor.TotalVisibility = display.Players.Count == 4 ? Visibility.Visible : Visibility.Collapsed;
+                    editor.TotalVisibility = display.Players.Count == 4 && !UsesSixiangPortrait ? Visibility.Visible : Visibility.Collapsed;
                     editor.TotalLabel = "此前累计精算点";
                     editor.CanEditTotal = true;
                     editor.Total = _rawTotalInputs[shown.Seat] ?? FormatSigned(_totalPointsDraft.IsDirty(shown.Seat)
@@ -850,7 +857,7 @@ public partial class MainWindow : Window
     private void StageProjectedTotals_Click(object sender, RoutedEventArgs e)
     {
         var display = _reducer.Current;
-        if (IsSixiang || ScoreDeltaPlayerCount(_stylePublication.PublishedStyle) > 0 || display.Players.Count == 3)
+        if (UsesSixiangPortrait || ScoreDeltaPlayerCount(_stylePublication.PublishedStyle) > 0 || display.Players.Count == 3)
             return;
         if (!display.Ended)
         {
@@ -893,7 +900,7 @@ public partial class MainWindow : Window
         if (StageProjectedTotalsButton is null || CumulativeSettlementHintText is null)
             return;
         StageProjectedTotalsButton.IsEnabled = false;
-        if (IsSixiang)
+        if (UsesSixiangPortrait)
         {
             StageProjectedTotalsButton.Content = "四象战自动累计";
             CumulativeSettlementHintText.Text = _sixiangError ?? "收到有效四人终局后，精算点与得失分自动入账。";
@@ -1477,7 +1484,7 @@ public partial class MainWindow : Window
             ["font-source-han-serif-cn-lower"] = Path.Combine(
                 AppContext.BaseDirectory, "Assets", "Fonts", "SourceHanSerifCN-LatinLower.woff2")
         };
-        var calculatedBySeat = display.Players.Count == 4 ? GetCachedReversalResults(display) : null;
+        var calculatedBySeat = !UsesSixiangPortrait && display.Players.Count == 4 ? GetCachedReversalResults(display) : null;
         var playerCount = display.Players.Count;
         var useScoreDeltas = (IsSixiang && playerCount == 4) || ScoreDeltaPlayerCount(_stylePublication.PublishedStyle) == playerCount ||
             ScoreDeltaPlayerCount(_stylePublication.PreviewStyle) == playerCount;
@@ -1489,7 +1496,7 @@ public partial class MainWindow : Window
                 .Select(player => display.Ended ? player.ApiScore ?? player.Score : player.Score).ToArray(),
                 display.Ended ? 0 : display.RiichiSticks)
             : null;
-        var sixiangPrior = sixiangScores is not null ? GetSixiangPrior(display) : [];
+        var sixiangPrior = UsesSixiangPortrait && playerCount == 4 ? GetSixiangPrior(display) : [];
 
         var players = new List<ObsPlayerState>();
         foreach (var player in display.Players)
@@ -1537,63 +1544,15 @@ public partial class MainWindow : Window
         }
 
         IReadOnlyList<ObsReversalPlayerState> reversals = [];
-        ObsSelectedReversalState? selectedReversal = null;
-        if (display.Players.Count == 4 && (_stylePublication.PublishedStyle == OverlayLayoutStyle.GapConditions ||
-            _stylePublication.PreviewStyle == OverlayLayoutStyle.GapConditions))
+        ObsSelectedReversalState? ProjectReversal(OverlayLayoutStyle style) => style switch
         {
-            var inputs = display.Players.OrderBy(player => player.Seat)
-                .Select(player => new ReversalPlayerInput(
-                    player.Seat,
-                    player.Wind,
-                    player.Score,
-                    player.TotalPoints))
-                .ToArray();
-            try
-            {
-                var calculated = ReversalConditionCalculator.AnalyzeSelected(
-                    inputs,
-                    display.Honba,
-                    display.RiichiSticks,
-                    _settings.GapSelectedSeat,
-                    _settings.GapTargetMode);
-                selectedReversal = new ObsSelectedReversalState(
-                    calculated.Seat,
-                    calculated.Rank,
-                    display.Players.Single(player => player.Seat == calculated.Seat).TotalPoints,
-                    calculated.CurrentPoints,
-                    calculated.ProjectedTotalPoints,
-                    calculated.GapToTarget,
-                    calculated.TargetSeat,
-                    calculated.TargetSeat is null
-                        ? _settings.GapTargetMode == ReversalTargetMode.TopTwo ? "保持前二" : "保持一位"
-                        : _settings.GapTargetMode switch
-                        {
-                            ReversalTargetMode.TopTwo => "逆转前二",
-                            ReversalTargetMode.FirstPlace => "逆转一位",
-                            _ => "逆转上一位"
-                        },
-                    calculated.DirectRon?.Display,
-                    calculated.OtherRon?.Display,
-                    calculated.Tsumo?.Display,
-                    calculated.SixYakumanInsufficient,
-                    calculated.OpponentThresholds.Select(item => new ObsOpponentThresholdState(
-                        item.OpponentSeat,
-                        item.DropByRon is null
-                            ? "-"
-                            : calculated.TargetSeat is null && _settings.GapTargetMode == ReversalTargetMode.TopTwo
-                                ? $"{item.DropByRon.Display} 掉出前二"
-                                : $"{item.DropByRon.Display} 掉至{Math.Min(4, calculated.Rank + 1)}位",
-                        calculated.TargetSeat is null
-                            ? _settings.GapTargetMode == ReversalTargetMode.TopTwo
-                                ? "任意和牌保持前二"
-                                : "任意和牌保持一位"
-                            : item.RonToTarget?.Display ?? "六倍役满仍不足")).ToArray());
-            }
-            catch (ArgumentException)
-            {
-                // 座位风尚未齐全时保留选手数据，新样式显示等待 API。
-            }
-        }
+            OverlayLayoutStyle.GapConditions => ObsReversalProjection.Create(display, _settings.GapSelectedSeat, _settings.GapTargetMode),
+            OverlayLayoutStyle.SixiangReversal => ObsReversalProjection.Create(display, _settings.GapSelectedSeat, _settings.GapTargetMode, sixiangPrior),
+            _ => null
+        };
+
+        var publishedStyle = _stylePublication.PublishedStyle;
+        var publishedReversal = ProjectReversal(publishedStyle);
 
         ObsOverlayState CreateState(OverlayLayoutStyle style, bool preview) => new(
             style switch
@@ -1605,6 +1564,7 @@ public partial class MainWindow : Window
                 OverlayLayoutStyle.TeamMode => "teamMode",
                 OverlayLayoutStyle.GapConditions => "gapConditions",
                 OverlayLayoutStyle.SixiangCards => "sixiangCards",
+                OverlayLayoutStyle.SixiangReversal => "sixiangReversal",
                 _ => "horizontalPlayers"
             },
             _settings.Department,
@@ -1624,7 +1584,7 @@ public partial class MainWindow : Window
                 ? playerCount == 4 ? players : []
                 : ScoreDeltaPlayerCount(style) is 0 || ScoreDeltaPlayerCount(style) == playerCount ? players : [],
             reversals,
-            style == OverlayLayoutStyle.GapConditions ? selectedReversal : null)
+            style == publishedStyle ? publishedReversal : ProjectReversal(style))
         {
             SixiangPrimary = _settings.SixiangPrimary.ToString(),
             SixiangSecondary = _settings.SixiangSecondary.ToString(),
