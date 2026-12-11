@@ -1,0 +1,37 @@
+<Window x:Class="MajsoulBroadcastScorer.V27.SixiangDeskSyncWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="四象战导播台同步" Width="575" SizeToContent="Height" MinWidth="480"
+        ShowInTaskbar="False" Topmost="True" WindowStartupLocation="CenterOwner"
+        Background="{StaticResource AppBackgroundBrush}" FontFamily="{StaticResource UiFont}" FontSize="14"
+        UseLayoutRounding="True">
+  <StackPanel Margin="22">
+    <TextBlock Text="导播台同步" FontSize="22" FontWeight="SemiBold"/>
+    <TextBlock Text="把控制中心的精算点和终局赛果写入本机四象战导播台。"
+               Foreground="{StaticResource AppMutedTextBrush}" TextWrapping="Wrap" Margin="0,6,0,16"/>
+    <CheckBox x:Name="EnabledBox" Content="启用导播台同步" Checked="Draft_Changed" Unchecked="Draft_Changed"/>
+    <Grid Margin="0,10,0,8">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+      <Label Content="导播台地址" Target="{Binding ElementName=AddressBox}" VerticalAlignment="Center"/>
+      <TextBox Grid.Column="1" x:Name="AddressBox" Margin="6,0" VerticalContentAlignment="Center" TextChanged="Draft_Changed"/>
+      <Button Grid.Column="2" x:Name="TestButton" Content="测试连接" Click="Test_Click"/>
+    </Grid>
+    <WrapPanel Margin="0,4,0,8">
+      <Label Content="半庄槽位" Target="{Binding ElementName=GameBox}"/>
+      <ComboBox x:Name="GameBox" Width="120" SelectionChanged="Draft_Changed">
+        <ComboBoxItem Content="第 1 半庄"/><ComboBoxItem Content="第 2 半庄"/>
+        <ComboBoxItem Content="第 3 半庄"/><ComboBoxItem Content="第 4 半庄"/>
+      </ComboBox>
+    </WrapPanel>
+    <CheckBox x:Name="AutoBox" Content="终局自动同步本半庄赛果" Checked="Draft_Changed" Unchecked="Draft_Changed" Margin="0,2,0,5"/>
+    <CheckBox x:Name="AdvanceBox" Content="首次写入后自动递增到下一半庄" Checked="Draft_Changed" Unchecked="Draft_Changed"/>
+    <Button x:Name="SaveButton" Content="保存同步设置" HorizontalAlignment="Left" Margin="0,12,0,8" Click="Save_Click"/>
+    <Border Background="{StaticResource AppSurfaceBrush}" CornerRadius="6" Padding="10" Margin="0,4,0,12">
+      <TextBlock x:Name="StatusText" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+    </Border>
+    <WrapPanel>
+      <Button x:Name="LiveButton" Content="立即同步当前精算点" Margin="0,0,8,0" Click="SyncLive_Click"/>
+      <Button x:Name="FinalButton" Content="写入本半庄终局赛果" Click="SyncFinal_Click"/>
+    </WrapPanel>
+  </StackPanel>
+</Window>

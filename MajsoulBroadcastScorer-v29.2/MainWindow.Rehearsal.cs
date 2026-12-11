@@ -38,6 +38,7 @@ public partial class MainWindow
         LiveShortcuts.IsEnabled = LiveWorkspace.IsEnabled = LiveFooter.IsEnabled = !active;
         foreach (var (key, window) in _toolWindows)
             if (key != "preview") window.IsEnabled = !active;
+        DeskSyncRehearsalChanged(active);
     }
 
     private bool DeferLiveState(BroadcastApiState state, DateTimeOffset receivedAt)

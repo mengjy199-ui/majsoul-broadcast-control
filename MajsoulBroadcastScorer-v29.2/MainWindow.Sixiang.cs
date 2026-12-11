@@ -224,8 +224,10 @@ public partial class MainWindow
         _sixiangDrafts[key] = (editor.SixiangPrior, recorded);
     }
 
-    private string ResolveSixiangContest(LiveDisplayState display) => _sixiangPointBook.GetContest(display.GameUuid,
-        _scoreDeltaContestByGame.GetValueOrDefault(display.GameUuid, _settings.ContestId));
+    private string ResolveSixiangContest(LiveDisplayState display) => ResolveSixiangContest(display.GameUuid);
+
+    private string ResolveSixiangContest(string gameUuid) => _sixiangPointBook.GetContest(gameUuid,
+        _scoreDeltaContestByGame.GetValueOrDefault(gameUuid, _settings.ContestId));
 
     private void ApplySixiangDrafts(V27Settings candidate)
     {

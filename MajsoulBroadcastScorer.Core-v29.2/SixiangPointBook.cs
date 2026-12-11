@@ -17,13 +17,14 @@ public sealed class SixiangPointBook(string? path)
     public decimal RecordedPrior(string contest, long accountId, string gameUuid) =>
         _ledger.Total(contest, accountId, gameUuid);
 
-    public Dictionary<long, decimal> GetPrior(LiveDisplayState display, string contest, V27Settings settings)
+    public Dictionary<long, decimal> GetPrior(LiveDisplayState display, string contest, V27Settings settings) =>
+        GetPrior(display.Players.Select(player => player.AccountId), display.GameUuid, contest, settings);
+
+    public Dictionary<long, decimal> GetPrior(IEnumerable<long> accounts, string gameUuid, string contest, V27Settings settings)
     {
         var adjustments = settings.SixiangPointAdjustments.GetValueOrDefault(contest);
-        return display.Players.Where(player => player.AccountId > 0)
-            .ToDictionary(player => player.AccountId, player =>
-                RecordedPrior(contest, player.AccountId, display.GameUuid) +
-                (adjustments?.GetValueOrDefault(player.AccountId) ?? 0m));
+        return accounts.Where(account => account > 0).ToDictionary(account => account, account =>
+            RecordedPrior(contest, account, gameUuid) + (adjustments?.GetValueOrDefault(account) ?? 0m));
     }
 
     public static void SetManualPrior(V27Settings settings, string contest, long accountId, decimal prior, decimal recorded)

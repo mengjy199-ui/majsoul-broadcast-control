@@ -111,6 +111,7 @@ public sealed class V27Settings
     public SixiangNumber SixiangPrimary { get; set; } = SixiangNumber.GamePoints;
     public SixiangNumber SixiangSecondary { get; set; } = SixiangNumber.TotalPoints;
     public Dictionary<string, Dictionary<long, decimal>> SixiangPointAdjustments { get; set; } = new(StringComparer.Ordinal);
+    public SixiangDeskSyncSettings SixiangDeskSync { get; set; } = new();
     public bool? UseDeltaCards { get; set; }
     public string EventFrame { get; set; } = "";
     public int CardNames { get; set; }
@@ -184,6 +185,7 @@ public sealed class V27Settings
             SixiangPrimary = SixiangNumber.GamePoints;
         if (!Enum.IsDefined(SixiangSecondary)) SixiangSecondary = SixiangNumber.TotalPoints;
         SixiangPointAdjustments ??= new(StringComparer.Ordinal);
+        SixiangDeskSync = (SixiangDeskSync ?? new()).Normalize();
         FrierenFourPriorAdjustments ??= new(StringComparer.Ordinal);
         LastSettlementGameUuid = (LastSettlementGameUuid ?? string.Empty).Trim();
         AppliedSettlementGameUuids ??= new(StringComparer.Ordinal);
