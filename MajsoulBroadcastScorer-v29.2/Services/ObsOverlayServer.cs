@@ -106,27 +106,39 @@ public sealed class ObsOverlayServer : IDisposable
     public static string SixiangPortraitAssetKey(int seat) => $"sixiang-portrait-{seat}";
     public static string OverlayUrl => $"http://127.0.0.1:{DefaultPort}/overlay";
 
+    // Include the path to distinguish files with the same timestamp. The hash fits a JS number exactly.
+    internal static long AssetVersion(string? path) => path is not null && File.Exists(path)
+        ? HashCode.Combine(path, File.GetLastWriteTimeUtc(path).Ticks)
+        : 0;
+
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private const int MaxClients = 32;
+    private const int MaxRequestBytes = 16 * 1024;
+    private readonly object _updateGate = new();
     private readonly TcpListener _listener;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly Dictionary<string, CachedAsset> _assetCache = new(StringComparer.OrdinalIgnoreCase);
-    private IReadOnlyDictionary<string, AssetBytes> _assets = new Dictionary<string, AssetBytes>();
-    private string _stateJson = "{}";
-    private string _previewStateJson = "{}";
+    private static readonly Snapshot Empty = new("{}"u8.ToArray(), "{}"u8.ToArray(),
+        new Dictionary<string, AssetBytes>(), new Dictionary<string, long>());
+    private Snapshot _snapshot = Empty;
     private long _revision;
     private Task? _loopTask;
     private int _disposed;
+    private int _activeClients;
 
     public ObsOverlayServer(int port = DefaultPort) =>
         _listener = new TcpListener(IPAddress.Loopback, port);
 
     public void Start()
     {
-        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
-        if (_loopTask is not null)
-            return;
-        _listener.Start();
-        _loopTask = Task.Run(() => RunAsync(_lifetime.Token));
+        lock (_updateGate)
+        {
+            ObjectDisposedException.ThrowIf(_disposed != 0, this);
+            if (_loopTask is not null) return;
+            _listener.Start(MaxClients);
+            var token = _lifetime.Token;
+            _loopTask = Task.Run(() => RunAsync(token));
+        }
     }
 
     public void Update(ObsOverlayState state, IReadOnlyDictionary<string, string?> assetPaths)
@@ -137,33 +149,63 @@ public sealed class ObsOverlayServer : IDisposable
         ObsOverlayState previewState,
         IReadOnlyDictionary<string, string?> assetPaths)
     {
+        lock (_updateGate)
+        {
+            if (_disposed != 0) return;
+            UpdateSnapshot(publishedState, previewState, assetPaths);
+        }
+    }
+
+    private void UpdateSnapshot(ObsOverlayState publishedState, ObsOverlayState previewState,
+        IReadOnlyDictionary<string, string?> assetPaths)
+    {
         var assets = new Dictionary<string, AssetBytes>(StringComparer.OrdinalIgnoreCase);
-        var activeKeys = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var updatedCache = new Dictionary<string, CachedAsset>(StringComparer.OrdinalIgnoreCase);
         foreach (var pair in assetPaths)
         {
             if (string.IsNullOrWhiteSpace(pair.Value) || !File.Exists(pair.Value))
                 continue;
-            var file = new FileInfo(pair.Value);
-            activeKeys.Add(pair.Key);
-            var stamp = new AssetStamp(file.FullName, file.Length, file.LastWriteTimeUtc.Ticks);
-            if (!_assetCache.TryGetValue(pair.Key, out var cached) || cached.Stamp != stamp)
+            try
             {
-                cached = new CachedAsset(
-                    stamp,
-                    new AssetBytes(File.ReadAllBytes(file.FullName), ContentType(file.Extension), stamp.LastWriteTicks));
-                _assetCache[pair.Key] = cached;
+                var file = new FileInfo(pair.Value);
+                var stamp = new AssetStamp(file.FullName, file.Length, file.LastWriteTimeUtc.Ticks);
+                if (!_assetCache.TryGetValue(pair.Key, out var cached) || cached.Stamp != stamp)
+                {
+                    cached = new CachedAsset(stamp,
+                        new AssetBytes(File.ReadAllBytes(file.FullName), ContentType(file.Extension)));
+                }
+                updatedCache[pair.Key] = cached;
+                assets[pair.Key] = cached.Bytes;
             }
-            assets[pair.Key] = cached.Bytes;
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }
 
-        foreach (var staleKey in _assetCache.Keys.Where(key => !activeKeys.Contains(key)).ToArray())
-            _assetCache.Remove(staleKey);
+        var revision = ++_revision;
+        var published = JsonSerializer.SerializeToUtf8Bytes(publishedState with { Revision = revision }, JsonOptions);
+        var preview = JsonSerializer.SerializeToUtf8Bytes(previewState with { Revision = revision }, JsonOptions);
+        _assetCache.Clear();
+        foreach (var entry in updatedCache) _assetCache.Add(entry.Key, entry.Value);
+        var versions = AssetVersions(publishedState, previewState);
+        Volatile.Write(ref _snapshot, new Snapshot(published, preview, assets, versions));
+    }
 
-        Volatile.Write(ref _assets, assets);
-        var published = publishedState with { Revision = Interlocked.Increment(ref _revision) };
-        var preview = previewState with { Revision = Interlocked.Increment(ref _revision) };
-        Volatile.Write(ref _stateJson, JsonSerializer.Serialize(published, JsonOptions));
-        Volatile.Write(ref _previewStateJson, JsonSerializer.Serialize(preview, JsonOptions));
+    private static Dictionary<string, long> AssetVersions(ObsOverlayState published, ObsOverlayState preview)
+    {
+        var versions = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        foreach (var state in new[] { published, preview })
+        {
+            if (state.HasLeftBoard) versions.TryAdd("left-board", state.LeftBoardVersion);
+            if (state.Logo.HasImage) versions.TryAdd("logo", state.Logo.Version);
+            if (state.BottomLeft.HasImage) versions.TryAdd("bottom-left", state.BottomLeft.Version);
+            foreach (var player in state.Players)
+            {
+                if (player.HasAvatar) versions.TryAdd($"avatar-{player.Seat}", player.AvatarVersion);
+                if (player.HasAvatarFrame) versions.TryAdd($"avatar-frame-{player.Seat}", player.AvatarFrameVersion);
+                if (player.SixiangPortrait is { HasImage: true } image)
+                    versions.TryAdd(SixiangPortraitAssetKey(player.Seat), image.Version);
+            }
+        }
+        return versions;
     }
 
     private static string ContentType(string extension) => extension.ToLowerInvariant() switch
@@ -185,25 +227,34 @@ public sealed class ObsOverlayServer : IDisposable
             try { client = await _listener.AcceptTcpClientAsync(cancellationToken); }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { return; }
             catch (SocketException) when (cancellationToken.IsCancellationRequested) { return; }
-            _ = HandleAsync(client, cancellationToken);
+            if (Interlocked.Increment(ref _activeClients) > MaxClients)
+            {
+                client.Dispose();
+                Interlocked.Decrement(ref _activeClients);
+                continue;
+            }
+            _ = HandleClientAsync(client, cancellationToken);
         }
     }
 
-    private async Task HandleAsync(TcpClient client, CancellationToken cancellationToken)
+    private async Task HandleClientAsync(TcpClient client, CancellationToken lifetime)
     {
         using (client)
         {
             try
             {
+                using var timeout = CancellationTokenSource.CreateLinkedTokenSource(lifetime);
+                timeout.CancelAfter(TimeSpan.FromSeconds(5));
+                var cancellationToken = timeout.Token;
                 await using var stream = client.GetStream();
-                using var reader = new StreamReader(stream, Encoding.ASCII, false, 1024, true);
-                var requestLine = await reader.ReadLineAsync(cancellationToken);
-                if (string.IsNullOrWhiteSpace(requestLine))
-                    return;
-                while (await reader.ReadLineAsync(cancellationToken) is { Length: > 0 }) { }
+                var requestLine = await ReadRequestAsync(stream, cancellationToken);
+                if (requestLine is null) return;
 
-                var parts = requestLine.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-                var path = parts.Length >= 2 ? parts[1].Split('?', 2)[0] : string.Empty;
+                var parts = requestLine.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
+                var address = parts.Length == 3 && parts[0] == "GET" ? parts[1] : string.Empty;
+                var queryIndex = address.IndexOf('?');
+                var path = queryIndex < 0 ? address : address[..queryIndex];
+                var snapshot = Volatile.Read(ref _snapshot);
                 if (path is "/" or "/overlay")
                 {
                     await WriteTextAsync(stream, "200 OK", "text/html; charset=utf-8", ObsOverlayPage.Html, cancellationToken);
@@ -211,19 +262,22 @@ public sealed class ObsOverlayServer : IDisposable
                 }
                 if (path == "/api/state")
                 {
-                    await WriteTextAsync(stream, "200 OK", "application/json; charset=utf-8", Volatile.Read(ref _stateJson), cancellationToken);
+                    await WriteBinaryAsync(stream, "200 OK", "application/json; charset=utf-8", snapshot.Published, cancellationToken);
                     return;
                 }
                 if (path == "/api/preview-state")
                 {
-                    await WriteTextAsync(stream, "200 OK", "application/json; charset=utf-8", Volatile.Read(ref _previewStateJson), cancellationToken);
+                    await WriteBinaryAsync(stream, "200 OK", "application/json; charset=utf-8", snapshot.Preview, cancellationToken);
                     return;
                 }
                 const string prefix = "/asset/";
                 if (path.StartsWith(prefix, StringComparison.OrdinalIgnoreCase))
                 {
                     var key = WebUtility.UrlDecode(path[prefix.Length..]);
-                    if (Volatile.Read(ref _assets).TryGetValue(key, out var asset))
+                    var query = queryIndex < 0 ? string.Empty : address[(queryIndex + 1)..];
+                    var stale = query.StartsWith("v=", StringComparison.Ordinal) && snapshot.Versions.TryGetValue(key, out var expected) &&
+                        (!long.TryParse(query[2..], out var version) || (double)version != (double)expected);
+                    if (!stale && snapshot.Assets.TryGetValue(key, out var asset))
                         await WriteBinaryAsync(stream, "200 OK", asset.ContentType, asset.Bytes, cancellationToken);
                     else
                         await WriteTextAsync(stream, "404 Not Found", "text/plain; charset=utf-8", "Not Found", cancellationToken);
@@ -234,7 +288,27 @@ public sealed class ObsOverlayServer : IDisposable
             catch (Exception exception) when (exception is IOException or SocketException or OperationCanceledException)
             {
             }
+            finally { Interlocked.Decrement(ref _activeClients); }
         }
+    }
+
+    private static async Task<string?> ReadRequestAsync(NetworkStream stream, CancellationToken token)
+    {
+        var buffer = new byte[MaxRequestBytes];
+        var used = 0;
+        while (used < buffer.Length)
+        {
+            var read = await stream.ReadAsync(buffer.AsMemory(used), token);
+            if (read == 0) return null;
+            var start = Math.Max(0, used - 3);
+            used += read;
+            if (buffer.AsSpan(start, used - start).IndexOf("\r\n\r\n"u8) >= 0)
+            {
+                var lineEnd = buffer.AsSpan(0, used).IndexOf("\r\n"u8);
+                return Encoding.ASCII.GetString(buffer, 0, lineEnd);
+            }
+        }
+        return null;
     }
 
     private static async Task WriteTextAsync(Stream stream, string status, string contentType, string content, CancellationToken token) =>
@@ -252,15 +326,22 @@ public sealed class ObsOverlayServer : IDisposable
 
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0)
-            return;
-        _lifetime.Cancel();
-        _listener.Stop();
+        lock (_updateGate)
+        {
+            if (_disposed != 0) return;
+            _disposed = 1;
+            _lifetime.Cancel();
+            _listener.Stop();
+            _assetCache.Clear();
+            Volatile.Write(ref _snapshot, Empty);
+        }
         try { _loopTask?.Wait(TimeSpan.FromSeconds(2)); } catch (AggregateException) { }
         _lifetime.Dispose();
     }
 
-    private sealed record AssetBytes(byte[] Bytes, string ContentType, long Version);
+    private sealed record Snapshot(byte[] Published, byte[] Preview, IReadOnlyDictionary<string, AssetBytes> Assets,
+        IReadOnlyDictionary<string, long> Versions);
+    private sealed record AssetBytes(byte[] Bytes, string ContentType);
     private sealed record AssetStamp(string Path, long Length, long LastWriteTicks);
     private sealed record CachedAsset(AssetStamp Stamp, AssetBytes Bytes);
 }

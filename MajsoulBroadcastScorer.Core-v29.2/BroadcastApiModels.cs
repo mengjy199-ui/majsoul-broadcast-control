@@ -95,9 +95,15 @@ public static class BroadcastApiProtocol
     public static BroadcastApiMessage Parse(string json)
     {
         using var document = JsonDocument.Parse(json);
-        var root = document.RootElement;
+        return Parse(document.RootElement);
+    }
+
+    public static BroadcastApiMessage Parse(JsonElement root)
+    {
         var type = RequiredString(root, "type");
         var time = OptionalInt64(root, "time");
+        if (time is < 0 or > 253402300799999L)
+            throw new InvalidDataException("观战 API 时间戳超出范围。");
 
         return type switch
         {
@@ -115,18 +121,22 @@ public static class BroadcastApiProtocol
     {
         if (string.IsNullOrWhiteSpace(observe.GameUuid))
             throw new InvalidDataException("观战状态缺少 gameUuid。");
-        if (observe.Round.Chang is < 0 or > 3 || observe.Round.Ju is < 0 or > 3 || observe.Round.Ben < 0)
+        if (observe.Round is null || observe.Round.Chang is < 0 or > 3 ||
+            observe.Round.Ju is < 0 or > 3 || observe.Round.Ben is < 0 or > 1000)
             throw new InvalidDataException("场、局或本场数超出范围。");
         if (observe.RiichiSticks is < 0 or > 100)
             throw new InvalidDataException("供托数量超出范围。");
-        var playerCount = observe.Players.Count;
-        if (playerCount is not (3 or 4) ||
-            !observe.Players.Select(player => player.Seat).Order().SequenceEqual(Enumerable.Range(0, playerCount)) ||
-            observe.Players.Any(player => player.Wind < -1 || player.Wind >= playerCount) ||
-            observe.Players.Where(player => player.AccountId > 0).GroupBy(player => player.AccountId).Any(group => group.Count() > 1))
+        var players = observe.Players;
+        if (players is null || players.Count is not (3 or 4) ||
+            players.Any(player => player is null) ||
+            !players.Select(player => player.Seat).Order().SequenceEqual(Enumerable.Range(0, players.Count)) ||
+            players.Any(player => player.Wind < -1 || player.Wind >= players.Count) ||
+            players.Where(player => player.AccountId > 0).GroupBy(player => player.AccountId).Any(group => group.Count() > 1))
             throw new InvalidDataException("观战状态必须包含三个或四个连续且唯一的座位。");
-        if (observe.Players.Any(player => player.Score is < -100000 or > 200000 || player.Score % 100 != 0))
+        if (players.Any(player => player.Score is < -100000 or > 200000 || player.Score % 100 != 0))
             throw new InvalidDataException("观战状态包含无效分数。");
+        if (observe.RoundResults is null || observe.FinalRanking is null)
+            throw new InvalidDataException("观战状态包含空结算数组。");
 
         // 结构化观战 API 可能先推送立直扣分，再推送供托变化。
         // 不因短暂的总点数不同步拒绝整帧，避免直播分数停留在旧值。
@@ -134,17 +144,24 @@ public static class BroadcastApiProtocol
 
     public static bool TryGetFinalScores(BroadcastObserveState observe, out int[] scores)
     {
-        var playerCount = observe.Players.Count;
+        var players = observe.Players;
+        var ranking = observe.FinalRanking;
         scores = [];
-        if (!observe.Ended || playerCount is not (3 or 4) || observe.FinalRanking.Count != playerCount ||
-            !observe.FinalRanking.Select(item => item.Seat).Order().SequenceEqual(Enumerable.Range(0, playerCount)) ||
-            observe.FinalRanking.Any(item => item.Rank < 1 || item.Rank > playerCount ||
+        if (!observe.Ended || players is null || players.Count is not (3 or 4) || ranking is null ||
+            ranking.Count != players.Count || players.Any(player => player is null) || ranking.Any(item => item is null) ||
+            !players.Select(player => player.Seat).Order().SequenceEqual(Enumerable.Range(0, players.Count)) ||
+            !ranking.Select(item => item.Seat).Order().SequenceEqual(Enumerable.Range(0, players.Count)) ||
+            ranking.Any(item => item.Rank < 1 || item.Rank > players.Count ||
                 item.TotalPoint is < -100000 or > 200000 || item.TotalPoint % 100 != 0) ||
-            observe.FinalRanking.Sum(item => item.TotalPoint) != (playerCount == 3 ? 105000 : 100000))
+            ranking.Sum(item => item.TotalPoint) != (players.Count == 3 ? 105000 : 100000))
             return false;
 
-        scores = new int[playerCount];
-        foreach (var item in observe.FinalRanking)
+        var accountBySeat = players.ToDictionary(player => player.Seat, player => player.AccountId);
+        if (ranking.Any(item => item.AccountId > 0 && accountBySeat[item.Seat] > 0 &&
+            item.AccountId != accountBySeat[item.Seat]))
+            return false;
+        scores = new int[players.Count];
+        foreach (var item in ranking)
             scores[item.Seat] = item.TotalPoint;
         return true;
     }
@@ -152,8 +169,10 @@ public static class BroadcastApiProtocol
     private static BroadcastApiMessage ParseSnapshot(JsonElement root, long time)
     {
         var data = RequiredProperty(root, "data");
+        if (data.ValueKind != JsonValueKind.Object)
+            throw new InvalidDataException("观战快照必须为 JSON 对象。");
         var mode = OptionalString(data, "mode") ?? "idle";
-        var auth = data.TryGetProperty("auth", out var authValue)
+        var auth = data.TryGetProperty("auth", out var authValue) && authValue.ValueKind != JsonValueKind.Null
             ? Deserialize<BroadcastAuthState>(authValue)
             : new BroadcastAuthState();
         var observe = data.TryGetProperty("observe", out var observeValue) && observeValue.ValueKind != JsonValueKind.Null
@@ -183,11 +202,11 @@ public static class BroadcastApiProtocol
     }
 
     private static T Deserialize<T>(JsonElement element) =>
-        JsonSerializer.Deserialize<T>(element.GetRawText(), JsonOptions) ??
+        element.Deserialize<T>(JsonOptions) ??
         throw new InvalidDataException($"观战 API 数据无法解析为 {typeof(T).Name}。");
 
     private static JsonElement RequiredProperty(JsonElement element, string name) =>
-        element.TryGetProperty(name, out var value) ? value :
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) ? value :
         throw new InvalidDataException($"观战 API 消息缺少 {name} 字段。");
 
     private static string RequiredString(JsonElement element, string name) =>
@@ -195,9 +214,10 @@ public static class BroadcastApiProtocol
         throw new InvalidDataException($"观战 API 消息缺少 {name} 字符串。");
 
     private static string? OptionalString(JsonElement element, string name) =>
-        element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
             ? value.GetString() : null;
 
     private static long OptionalInt64(JsonElement element, string name) =>
-        element.TryGetProperty(name, out var value) && value.TryGetInt64(out var result) ? result : 0;
+        element.ValueKind == JsonValueKind.Object && element.TryGetProperty(name, out var value) &&
+        value.ValueKind == JsonValueKind.Number && value.TryGetInt64(out var result) ? result : 0;
 }

@@ -397,11 +397,12 @@ public sealed class LiveStateReducerTests
         draft.Apply(settings);
         Assert.Equal("game-2", settings.LastSettlementGameUuid);
         Assert.True(settings.IsSettlementApplied("game-2"));
-        Assert.False(settings.IsSettlementApplied("game-1"));
+        Assert.True(settings.IsSettlementApplied("game-1"));
         Assert.Null(draft.SourceSettlementGameUuid);
 
         var loaded = V27SettingsJson.Deserialize(V27SettingsJson.Serialize(settings));
         Assert.True(loaded.IsSettlementApplied("game-2"));
+        Assert.True(loaded.IsSettlementApplied("game-1"));
     }
 
     [Fact]

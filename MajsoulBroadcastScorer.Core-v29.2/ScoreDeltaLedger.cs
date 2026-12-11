@@ -12,21 +12,26 @@ public sealed class ScoreDeltaLedger(string path, int playerCount, bool calculat
     };
     private Dictionary<string, Result>? _results;
 
-    private Dictionary<string, Result> Results => _results ??= File.Exists(path)
-        ? JsonSerializer.Deserialize<Dictionary<string, Result>>(File.ReadAllText(path), V27SettingsJson.Options)
-            ?? throw new InvalidDataException("累计得失分记录为空。")
-        : new(StringComparer.Ordinal);
+    private Dictionary<string, Result> Results => _results ??= LoadResults();
+
+    private Dictionary<string, Result> LoadResults()
+    {
+        if (!File.Exists(path)) return new(StringComparer.Ordinal);
+        var results = JsonSerializer.Deserialize<Dictionary<string, Result>>(File.ReadAllText(path), V27SettingsJson.Options);
+        if (results is null || results.Values.Any(result => result?.Deltas is null || result.ContestId is null))
+            throw new JsonException("累计账本包含空记录。");
+        return results;
+    }
 
     public string GetContest(string gameUuid, string fallback) =>
         Results.TryGetValue(gameUuid, out var result) ? result.ContestId : fallback;
 
     public bool Record(string contestId, BroadcastObserveState observe)
     {
-        if (observe.Players.Count != playerCount || string.IsNullOrWhiteSpace(observe.GameUuid) ||
+        if (!BroadcastApiProtocol.TryGetFinalScores(observe, out var scores) ||
+            observe.Players.Count != playerCount || string.IsNullOrWhiteSpace(observe.GameUuid) ||
             observe.Players.Any(player => player.AccountId <= 0) ||
-            observe.Players.Select(player => player.AccountId).Distinct().Count() != playerCount ||
-            !observe.Players.Select(player => player.Seat).Order().SequenceEqual(Enumerable.Range(0, playerCount)) ||
-            !BroadcastApiProtocol.TryGetFinalScores(observe, out var scores))
+            observe.Players.Select(player => player.AccountId).Distinct().Count() != playerCount)
             return false;
 
         var points = calculationPoints ? ReversalConditionCalculator.CalculatePoints(scores) : null;

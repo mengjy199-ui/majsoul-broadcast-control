@@ -31,4 +31,7 @@
     <Content Remove="bin\**;obj\**;dist\**;release\**;Backend\**;v29*-settings.json;v0.292-settings.json*" />
     <None Remove="bin\**;obj\**;dist\**;release\**;Backend\**;v29*-settings.json;v0.292-settings.json*" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Services/Overlay/*" LogicalName="Obs.%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

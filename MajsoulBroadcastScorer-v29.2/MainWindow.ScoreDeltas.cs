@@ -11,6 +11,7 @@ public partial class MainWindow
     private readonly ScoreDeltaLedger _sanmaLedger = new(Path.Combine(AppContext.BaseDirectory, "reports", "sanma-totals.json"), 3);
     private readonly ScoreDeltaLedger _fourPlayerLedger = new(Path.Combine(AppContext.BaseDirectory, "reports", "frieren-four-totals.json"), 4);
     private readonly Dictionary<string, string> _scoreDeltaContestByGame = new(StringComparer.Ordinal);
+    private readonly Queue<string> _scoreDeltaContestOrder = new();
     private readonly Dictionary<int, string> _scoreDeltaSaveErrors = [];
     private readonly Dictionary<(int PlayerCount, string Contest, long AccountId), (string Text, decimal RecordedPrevious)> _scoreDeltaPriorDrafts = [];
 
@@ -25,7 +26,11 @@ public partial class MainWindow
 
     private void RecordScoreDeltaResult(BroadcastObserveState observe)
     {
-        _scoreDeltaContestByGame.TryAdd(observe.GameUuid, _settings.ContestId);
+        if (_scoreDeltaContestByGame.TryAdd(observe.GameUuid, _settings.ContestId))
+        {
+            _scoreDeltaContestOrder.Enqueue(observe.GameUuid);
+            if (_scoreDeltaContestOrder.Count > 512) _scoreDeltaContestByGame.Remove(_scoreDeltaContestOrder.Dequeue());
+        }
         if (!observe.Ended) return;
         var playerCount = observe.Players.Count;
         try

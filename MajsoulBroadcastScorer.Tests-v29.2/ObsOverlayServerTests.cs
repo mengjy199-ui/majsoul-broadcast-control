@@ -88,6 +88,15 @@ public sealed class ObsOverlayServerTests
             Assert.Equal(new byte[] { 4, 5, 6 }, await client.GetByteArrayAsync("/asset/sixiang-portrait-0?v=12"));
             Assert.Equal(new byte[] { 1, 2, 3 }, await client.GetByteArrayAsync("/asset/avatar-0?v=11"));
 
+            File.SetLastWriteTimeUtc(portrait, File.GetLastWriteTimeUtc(avatar));
+            Assert.NotEqual(ObsOverlayServer.AssetVersion(avatar), ObsOverlayServer.AssetVersion(portrait));
+            var replaced = player with { AvatarVersion = 639250000000000027L };
+            server.Update(State("verticalAvatar") with { Players = [replaced] },
+                new Dictionary<string, string?> { ["avatar-0"] = portrait });
+            using var stale = await client.GetAsync("/asset/avatar-0?v=11");
+            Assert.Equal(HttpStatusCode.NotFound, stale.StatusCode);
+            Assert.Equal(new byte[] { 4, 5, 6 }, await client.GetByteArrayAsync("/asset/avatar-0?v=639250000000000000"));
+
             server.Update(State("sixiangReversal") with { Players = [player with { HasAvatar = false }] },
                 new Dictionary<string, string?> { [key] = portrait });
             using var reversal = JsonDocument.Parse(await client.GetStringAsync("/api/state"));
@@ -106,6 +115,83 @@ public sealed class ObsOverlayServerTests
             Assert.Equal(new byte[] { 1, 2, 3 }, await client.GetByteArrayAsync("/asset/avatar-0"));
         }
         finally { directory.Delete(true); }
+    }
+
+    [Fact]
+    public async Task ConcurrentPublicationKeepsRevisionsMonotonicAndPreviewInTheSameGeneration()
+    {
+        var port = ReservePort();
+        using var server = new ObsOverlayServer(port);
+        server.Start();
+        var noAssets = new Dictionary<string, string?>();
+        server.Update(State("live-0"), State("preview-0"), noAssets);
+        using var client = new HttpClient { BaseAddress = new($"http://127.0.0.1:{port}"), Timeout = TimeSpan.FromSeconds(5) };
+        var writers = Enumerable.Range(1, 4).Select(lane => Task.Run(async () =>
+        {
+            for (var frame = 0; frame < 150; frame++)
+            {
+                var id = (lane * 200 + frame).ToString();
+                server.Update(State("live-" + id), State("preview-" + id), noAssets);
+                await Task.Yield();
+            }
+        })).ToArray();
+        var readers = Enumerable.Range(0, 8).Select(async _ =>
+        {
+            long previous = 0;
+            for (var sample = 0; sample < 40; sample++)
+            {
+                var pair = await Task.WhenAll(Read("/api/state"), Read("/api/preview-state"));
+                Assert.True(pair[0].Revision >= previous);
+                Assert.StartsWith("live-", pair[0].Layout);
+                Assert.StartsWith("preview-", pair[1].Layout);
+                if (pair[0].Revision == pair[1].Revision) Assert.Equal(pair[0].Layout[5..], pair[1].Layout[8..]);
+                previous = pair[0].Revision;
+            }
+        });
+        await Task.WhenAll(writers.Concat(readers));
+
+        async Task<(long Revision, string Layout)> Read(string path)
+        {
+            using var json = JsonDocument.Parse(await client.GetStringAsync(path));
+            return (json.RootElement.GetProperty("revision").GetInt64(),
+                json.RootElement.GetProperty("layoutStyle").GetString()!);
+        }
+    }
+
+    [Fact]
+    public async Task IncompleteAndOverlongRequestsDoNotBlockOverlayRefresh()
+    {
+        var port = ReservePort();
+        using var server = new ObsOverlayServer(port);
+        server.Start();
+        using var slow = new TcpClient();
+        using var large = new TcpClient();
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(8));
+        await slow.ConnectAsync(IPAddress.Loopback, port, timeout.Token);
+        await slow.GetStream().WriteAsync("GET /api/state HTTP/1.1\r\n"u8.ToArray(), timeout.Token);
+        await large.ConnectAsync(IPAddress.Loopback, port, timeout.Token);
+        await large.GetStream().WriteAsync(new byte[16 * 1024], timeout.Token);
+        Assert.Equal(0, await large.GetStream().ReadAsync(new byte[1], timeout.Token));
+        using var client = new HttpClient { BaseAddress = new($"http://127.0.0.1:{port}") };
+        Assert.Equal("{}", await client.GetStringAsync("/api/state", timeout.Token));
+        Assert.Equal(0, await slow.GetStream().ReadAsync(new byte[1], timeout.Token));
+    }
+
+    [Fact]
+    public async Task DisposingServerClosesIncompleteRequestsBeforeTheirDeadline()
+    {
+        var port = ReservePort();
+        using var server = new ObsOverlayServer(port);
+        server.Start();
+        using var client = new TcpClient();
+        using var connectTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        await client.ConnectAsync(IPAddress.Loopback, port, connectTimeout.Token);
+        await client.GetStream().WriteAsync("GET /overlay HTTP/1.1\r\n"u8.ToArray(), connectTimeout.Token);
+        server.Dispose();
+        using var closeTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(3));
+        try { Assert.Equal(0, await client.GetStream().ReadAsync(new byte[1], closeTimeout.Token)); }
+        catch (IOException error) when (error.InnerException is SocketException socket &&
+            socket.SocketErrorCode is SocketError.ConnectionReset or SocketError.ConnectionAborted) { }
     }
 
     private static int ReservePort()

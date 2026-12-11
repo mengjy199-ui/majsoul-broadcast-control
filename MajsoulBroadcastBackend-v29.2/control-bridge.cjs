@@ -1,7 +1,11 @@
 "use strict";
 
+const installed = new WeakSet();
+
 module.exports = function installControlBridge(context) {
   const { broadcast, liqi, observe, liveObserve, logger, electron } = context;
+  if (installed.has(broadcast)) return;
+  installed.add(broadcast);
   installRoundResultCapture({ broadcast, observe, liveObserve, logger });
   const expectedToken = process.env.MAJSOUL_V29_CONTROL_TOKEN || "";
   const originalHandleMessage = broadcast.handleMessage.bind(broadcast);
@@ -147,8 +151,11 @@ function installRoundResultCapture({ broadcast, observe, liveObserve, logger }) 
   }
 
   function gameFor(uuid) {
-    if (!games.has(uuid)) games.set(uuid, { results: new Map() });
-    return games.get(uuid);
+    const game = games.get(uuid) || { results: new Map() };
+    games.delete(uuid);
+    games.set(uuid, game);
+    if (games.size > 64) games.delete(games.keys().next().value);
+    return game;
   }
 
   function publicSettlement(type, data) {

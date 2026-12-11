@@ -14,9 +14,30 @@ function setup() {
   const observe = tracker(), liveObserve = tracker();
   const broadcast = { handleMessage() {}, send() {}, setObserve(state) { this.state = state; } };
   install({ broadcast, observe, liveObserve, liqi: {}, logger: { error() {} }, electron: {} });
-  const read = () => { broadcast.setObserve({gameUuid:'audit-game'}); return broadcast.state.roundResults; };
+  const read = (gameUuid = 'audit-game') => {
+    broadcast.setObserve({ gameUuid });
+    return broadcast.state.roundResults;
+  };
   return { observe, liveObserve, read, broadcast };
 }
+
+test('reinstalling leaves handlers intact and the game cache evicts old observations', () => {
+  const { observe, liveObserve, read, broadcast } = setup();
+  const handle = broadcast.handleMessage;
+  const setObserve = broadcast.setObserve;
+  install({ broadcast, observe, liveObserve });
+  assert.equal(broadcast.handleMessage, handle);
+  assert.equal(broadcast.setObserve, setObserve);
+  for (let game = 0; game < 100; game++) {
+    observe.gameUuid = 'cache-' + game;
+    observe.action('RecordNewRound', { chang: 0, ju: 0, ben: 0 });
+    observe.action('RecordHule', { hules: [{ seat: 0, zimo: true }] });
+  }
+  assert.equal(read('cache-0').length, 0);
+  assert.equal(read('cache-35').length, 0);
+  assert.equal(read('cache-36').length, 1);
+  assert.equal(read('cache-99').length, 1);
+});
 
 test('three-player snapshots remove the padded seat and use three seat winds', () => {
   const { observe, broadcast } = setup();

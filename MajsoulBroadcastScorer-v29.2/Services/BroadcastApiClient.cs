@@ -11,7 +11,10 @@ namespace MajsoulBroadcastScorer.V27.Services;
 public sealed class BroadcastApiClient : IDisposable
 {
     public static readonly Uri DefaultEndpoint = new("ws://127.0.0.1:7998");
+    private const int MaxMessageBytes = 8 * 1024 * 1024;
+    private readonly object _lifecycle = new();
     private readonly CancellationTokenSource _lifetime = new();
+    private readonly CancellationToken _lifetimeToken;
     private readonly Uri _endpoint;
     private readonly string _controlToken;
     private readonly SemaphoreSlim _sendLock = new(1, 1);
@@ -28,6 +31,7 @@ public sealed class BroadcastApiClient : IDisposable
     {
         _endpoint = endpoint ?? DefaultEndpoint;
         _controlToken = controlToken ?? string.Empty;
+        _lifetimeToken = _lifetime.Token;
     }
 
     public event EventHandler<BroadcastApiState>? StateChanged;
@@ -38,8 +42,11 @@ public sealed class BroadcastApiClient : IDisposable
 
     public void Start()
     {
-        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
-        _runTask ??= Task.Run(() => RunAsync(_lifetime.Token));
+        lock (_lifecycle)
+        {
+            ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+            _runTask ??= Task.Run(() => RunAsync(_lifetimeToken));
+        }
     }
 
     private async Task RunAsync(CancellationToken cancellationToken)
@@ -51,13 +58,17 @@ public sealed class BroadcastApiClient : IDisposable
                 OnStatus("正在连接本机观战服务…", false);
                 using var socket = new ClientWebSocket();
                 socket.Options.KeepAliveInterval = TimeSpan.FromSeconds(20);
-                await socket.ConnectAsync(_endpoint, cancellationToken);
+                using var handshake = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+                handshake.CancelAfter(TimeSpan.FromSeconds(10));
+                await socket.ConnectAsync(_endpoint, handshake.Token);
+                _state = new BroadcastApiState();
+                await SendAsync(socket, new { type = "hello", client = "majsoul-live-v0.292", version = "0.292" }, handshake.Token);
+                await SendAsync(socket, new { type = "subscribe", events = new[] { "auth", "observe" } }, handshake.Token);
+                await SendAsync(socket, new { type = "snapshot" }, handshake.Token);
+                handshake.CancelAfter(Timeout.InfiniteTimeSpan);
                 Volatile.Write(ref _socket, socket);
                 MarkMessageReceived();
                 OnStatus("本机观战服务已连接，正在同步状态", true);
-                await SendAsync(socket, new { type = "hello", client = "majsoul-live-v0.292", version = "0.292" }, cancellationToken);
-                await SendAsync(socket, new { type = "subscribe", events = new[] { "auth", "observe" } }, cancellationToken);
-                await SendAsync(socket, new { type = "snapshot" }, cancellationToken);
 
                 using var connection = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
                 var receiveTask = ReceiveLoopAsync(socket, connection.Token);
@@ -84,9 +95,12 @@ public sealed class BroadcastApiClient : IDisposable
             {
                 OnStatus($"本机观战服务已断开，保留最后数据；3 秒后重连（{exception.Message}）", false);
             }
-
-            Volatile.Write(ref _socket, null);
-            FailPendingControls(new IOException("观战后台连接已断开"));
+            finally
+            {
+                Volatile.Write(ref _socket, null);
+                Volatile.Write(ref _connected, 0);
+                FailPendingControls(new IOException("观战后台连接已断开"));
+            }
 
             try { await Task.Delay(TimeSpan.FromSeconds(3), cancellationToken); }
             catch (OperationCanceledException) { break; }
@@ -97,6 +111,7 @@ public sealed class BroadcastApiClient : IDisposable
     {
         var buffer = new byte[16 * 1024];
         using var message = new MemoryStream();
+        var dropping = false;
         while (socket.State == WebSocketState.Open && !cancellationToken.IsCancellationRequested)
         {
             var result = await socket.ReceiveAsync(buffer, cancellationToken);
@@ -105,16 +120,35 @@ public sealed class BroadcastApiClient : IDisposable
             if (result.MessageType != WebSocketMessageType.Text)
                 continue;
 
-            message.Write(buffer, 0, result.Count);
+            dropping |= message.Length + result.Count > MaxMessageBytes;
+            if (!dropping) message.Write(buffer, 0, result.Count);
             if (!result.EndOfMessage)
                 continue;
 
-            var json = Encoding.UTF8.GetString(message.GetBuffer(), 0, checked((int)message.Length));
+            if (!dropping)
+            {
+                var parsed = DecodeMessage(message.GetBuffer().AsMemory(0, (int)message.Length));
+                if (parsed is not null) Apply(parsed);
+            }
+            dropping = false;
             message.SetLength(0);
+            if (message.Capacity > 256 * 1024) message.Capacity = 0;
+        }
+    }
+
+    private BroadcastApiMessage? DecodeMessage(ReadOnlyMemory<byte> utf8)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(utf8);
+            var root = document.RootElement;
+            var parsed = TryCompleteControl(root) ? null : BroadcastApiProtocol.Parse(root);
             MarkMessageReceived();
-            if (TryCompleteControl(json))
-                continue;
-            Apply(BroadcastApiProtocol.Parse(json));
+            return parsed;
+        }
+        catch (Exception error) when (error is JsonException or InvalidDataException)
+        {
+            return null;
         }
     }
 
@@ -180,6 +214,7 @@ public sealed class BroadcastApiClient : IDisposable
     {
         if (string.IsNullOrWhiteSpace(command))
             throw new ArgumentException("控制命令不能为空。", nameof(command));
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         var socket = Volatile.Read(ref _socket);
         if (socket is null || socket.State != WebSocketState.Open)
             throw new InvalidOperationException("观战后台尚未连接。");
@@ -189,7 +224,7 @@ public sealed class BroadcastApiClient : IDisposable
         if (!_pendingControls.TryAdd(requestId, completion))
             throw new InvalidOperationException("无法创建控制请求。");
 
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetime.Token);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetimeToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(30));
         try
         {
@@ -209,31 +244,21 @@ public sealed class BroadcastApiClient : IDisposable
         }
     }
 
-    private bool TryCompleteControl(string json)
+    private bool TryCompleteControl(JsonElement root)
     {
-        try
-        {
-            using var document = JsonDocument.Parse(json);
-            var root = document.RootElement;
-            if (!root.TryGetProperty("type", out var type) || type.GetString() != "control-result")
-                return false;
-            var requestId = root.TryGetProperty("requestId", out var id) ? id.GetString() : null;
-            if (requestId is null || !_pendingControls.TryRemove(requestId, out var completion))
-                return true;
-            var ok = root.TryGetProperty("ok", out var okValue) && okValue.ValueKind == JsonValueKind.True;
-            JsonElement? data = root.TryGetProperty("data", out var dataValue) && dataValue.ValueKind != JsonValueKind.Null
-                ? dataValue.Clone()
-                : null;
-            var error = root.TryGetProperty("error", out var errorValue) && errorValue.ValueKind == JsonValueKind.String
-                ? errorValue.GetString()
-                : null;
-            completion.TrySetResult(new ControlReply(ok, data, error));
-            return true;
-        }
-        catch (JsonException)
-        {
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("type", out var type) ||
+            type.ValueKind != JsonValueKind.String || type.GetString() != "control-result")
             return false;
-        }
+        var requestId = root.TryGetProperty("requestId", out var id) && id.ValueKind == JsonValueKind.String ? id.GetString() : null;
+        if (requestId is null || !_pendingControls.TryRemove(requestId, out var completion))
+            return true;
+        var ok = root.TryGetProperty("ok", out var okValue) && okValue.ValueKind == JsonValueKind.True;
+        JsonElement? data = root.TryGetProperty("data", out var dataValue) && dataValue.ValueKind != JsonValueKind.Null
+            ? dataValue.Clone() : null;
+        var error = root.TryGetProperty("error", out var errorValue) && errorValue.ValueKind == JsonValueKind.String
+            ? errorValue.GetString() : null;
+        completion.TrySetResult(new ControlReply(ok, data, error));
+        return true;
     }
 
     private void FailPendingControls(Exception exception)
@@ -266,12 +291,13 @@ public sealed class BroadcastApiClient : IDisposable
 
     public void Dispose()
     {
-        if (Interlocked.Exchange(ref _disposed, 1) != 0)
-            return;
+        lock (_lifecycle)
+        {
+            if (Interlocked.Exchange(ref _disposed, 1) != 0) return;
+        }
         _lifetime.Cancel();
         FailPendingControls(new ObjectDisposedException(nameof(BroadcastApiClient)));
         try { _runTask?.Wait(TimeSpan.FromSeconds(2)); } catch (AggregateException) { }
-        _sendLock.Dispose();
         _lifetime.Dispose();
     }
 }

@@ -28,6 +28,10 @@ public partial class MainWindow
                 RefreshRoundReportRows();
             if (!_roundReportRecorder.HasPendingSave) _roundReportError = null;
         }
+        catch (InvalidDataException exception)
+        {
+            _roundReportError = exception.Message;
+        }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             RefreshRoundReportRows();

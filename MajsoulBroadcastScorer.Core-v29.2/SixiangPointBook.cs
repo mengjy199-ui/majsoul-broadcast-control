@@ -26,7 +26,7 @@ public sealed class SixiangPointBook(string path)
 
     public static void SetManualPrior(V27Settings settings, string contest, long accountId, decimal prior, decimal recorded)
     {
-        if (!settings.SixiangPointAdjustments.TryGetValue(contest, out var accounts))
+        if (!settings.SixiangPointAdjustments.TryGetValue(contest, out var accounts) || accounts is null)
             settings.SixiangPointAdjustments[contest] = accounts = [];
         accounts[accountId] = Math.Round(prior, 1) - recorded;
     }

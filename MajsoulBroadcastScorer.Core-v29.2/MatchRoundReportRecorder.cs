@@ -87,9 +87,9 @@ public sealed class MatchRoundReportRecorder : IDisposable
             _records[key] = result.Clone();
             changed = true;
         }
-        if (_ended != observe.Ended)
+        if (!_ended && observe.Ended)
         {
-            _ended = observe.Ended;
+            _ended = true;
             changed = true;
         }
         if (changed)

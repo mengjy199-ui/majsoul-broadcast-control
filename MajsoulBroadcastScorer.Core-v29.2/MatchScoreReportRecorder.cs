@@ -65,7 +65,7 @@ public sealed class MatchScoreReportRecorder : IDisposable
 
         lock (_sync)
         {
-            if (_current is null && _completedGames.Contains(display.GameUuid))
+            if (_completedGames.Contains(display.GameUuid))
                 return false;
             if (_current is not null && !string.Equals(_current.GameUuid, display.GameUuid, StringComparison.Ordinal))
                 FinalizeCurrent(timestamp, "检测到新对局");
