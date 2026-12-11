@@ -142,10 +142,11 @@
       return numeric;
     }
 
+    let isRehearsal = false;
     function enableDrag(element, kind) {
       let start = null;
       element.addEventListener('pointerdown', event => {
-        if (!previewMode || element.style.display === 'none') return;
+        if (!previewMode || isRehearsal || element.style.display === 'none') return;
         const rect = stage.getBoundingClientRect();
         const scale = rect.width / 1920 || 1;
         start = {
@@ -160,7 +161,7 @@
         event.preventDefault();
       });
       element.addEventListener('pointermove', event => {
-        if (!start || !element.hasPointerCapture(event.pointerId)) return;
+        if (isRehearsal || !start || !element.hasPointerCapture(event.pointerId)) return;
         const width = parseFloat(element.style.width) || 1;
         const height = parseFloat(element.style.height) || 1;
         const x = Math.max(0, Math.min(1920 - width, start.x + (event.clientX - start.pointerX) / start.scale));
@@ -172,6 +173,10 @@
         if (!start) return;
         if (element.hasPointerCapture(event.pointerId)) element.releasePointerCapture(event.pointerId);
         start = null;
+        if (isRehearsal) {
+          delete element.dataset.dragState;
+          return;
+        }
         const x = parseFloat(element.style.left) || 0;
         const y = parseFloat(element.style.top) || 0;
         element.dataset.dragState = 'pending';

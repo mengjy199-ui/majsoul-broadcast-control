@@ -1,6 +1,6 @@
 namespace MajsoulBroadcastScorer.Core.V27;
 
-public sealed class SixiangPointBook(string path)
+public sealed class SixiangPointBook(string? path)
 {
     private readonly ScoreDeltaLedger _ledger = new(path, 4, calculationPoints: true);
 
@@ -8,7 +8,9 @@ public sealed class SixiangPointBook(string path)
         style is OverlayLayoutStyle.SixiangCards or OverlayLayoutStyle.SixiangReversal;
 
     public bool Record(OverlayLayoutStyle style, string contest, BroadcastObserveState observe) =>
-        Supports(style) && _ledger.Record(contest, observe);
+        Supports(style) && Record(contest, observe);
+
+    internal bool Record(string contest, BroadcastObserveState observe) => _ledger.Record(contest, observe);
 
     public string GetContest(string gameUuid, string fallback) => _ledger.GetContest(gameUuid, fallback);
 

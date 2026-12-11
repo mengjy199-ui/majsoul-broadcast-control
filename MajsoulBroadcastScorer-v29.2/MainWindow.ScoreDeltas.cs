@@ -2,6 +2,7 @@ using System.IO;
 using System.Text.Json;
 using System.Windows;
 using MajsoulBroadcastScorer.Core.V27;
+using MajsoulBroadcastScorer.V27.Services;
 
 namespace MajsoulBroadcastScorer.V27;
 
@@ -15,12 +16,7 @@ public partial class MainWindow
     private readonly Dictionary<int, string> _scoreDeltaSaveErrors = [];
     private readonly Dictionary<(int PlayerCount, string Contest, long AccountId), (string Text, decimal RecordedPrevious)> _scoreDeltaPriorDrafts = [];
 
-    private static int ScoreDeltaPlayerCount(OverlayLayoutStyle style) => style switch
-    {
-        OverlayLayoutStyle.FrierenSanma => 3,
-        OverlayLayoutStyle.FrierenVerticalAvatar => 4,
-        _ => 0
-    };
+    private static int ScoreDeltaPlayerCount(OverlayLayoutStyle style) => ObsOverlayProjection.DeltaPlayerCount(style);
 
     private ScoreDeltaLedger GetScoreDeltaLedger(int playerCount) => playerCount == 3 ? _sanmaLedger : _fourPlayerLedger;
 

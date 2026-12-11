@@ -105,7 +105,8 @@
 
     <Border BorderBrush="#2C3B4B" BorderThickness="0,0,0,1" Padding="2,0,2,15" Margin="0,0,0,18">
       <Grid>
-        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
           <Ellipse x:Name="ConnectionIndicator" Width="9" Height="9" Fill="#EF5350" Margin="0,0,10,0"/>
           <TextBlock x:Name="ApiStatusText" FontSize="14" FontWeight="SemiBold" Text="未连接"
@@ -116,10 +117,17 @@
                  FontFamily="Consolas" FontSize="13" Foreground="{StaticResource AppMutedTextBrush}" MinHeight="0"
                  HorizontalAlignment="Right" VerticalAlignment="Center" Padding="4,0" Margin="0"
                  AutomationProperties.Name="OBS 浏览器源网址" ToolTip="选中后可复制到 OBS 浏览器源"/>
+        <Button Grid.Column="2" Margin="14,0,0,0" Content="赛前彩排" Click="OpenRehearsal_Click"
+                ToolTip="在实时预览和 OBS 浏览器源演练模拟对局"/>
+        <Border x:Name="RehearsalBanner" Grid.Row="1" Grid.ColumnSpan="3" Margin="0,12,0,0" Padding="10,7"
+                CornerRadius="6" Background="#503715" Visibility="Collapsed">
+          <TextBlock Text="彩排模式中 · 模拟数据不会写入正式战报与账本" Foreground="#FFE6AF"
+                     FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
+        </Border>
       </Grid>
     </Border>
 
-    <UniformGrid Grid.Row="1" Columns="4" Margin="-6,0,-6,22">
+    <UniformGrid x:Name="LiveShortcuts" Grid.Row="1" Columns="4" Margin="-6,0,-6,22">
       <Button Style="{StaticResource EntryButtonStyle}" Click="OpenObservationControl_Click" Margin="6,0" AutomationProperties.Name="观战登录">
         <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
           <StackPanel><TextBlock Text="观战登录" FontSize="15" FontWeight="SemiBold"/><TextBlock Text="账号与大会对局" FontSize="12" Foreground="{StaticResource AppMutedTextBrush}" Margin="0,5,0,0"/></StackPanel>
@@ -146,7 +154,7 @@
       </Button>
     </UniformGrid>
 
-    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,2,0">
+    <ScrollViewer x:Name="LiveWorkspace" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,2,0">
       <StackPanel>
         <Border Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="18,14" Margin="0,0,0,14">
           <Grid>
@@ -335,7 +343,7 @@
       </StackPanel>
     </ScrollViewer>
 
-    <Border Grid.Row="3" Margin="0,18,0,0" Padding="18,15" BorderThickness="1" CornerRadius="10" Background="{StaticResource AppSurfaceBrush}">
+    <Border x:Name="LiveFooter" Grid.Row="3" Margin="0,18,0,0" Padding="18,15" BorderThickness="1" CornerRadius="10" Background="{StaticResource AppSurfaceBrush}">
       <Border.Style><Style TargetType="Border"><Setter Property="BorderBrush" Value="#344457"/>
         <Style.Triggers><DataTrigger Binding="{Binding IsEnabled, ElementName=ConfirmChangesButton}" Value="True"><Setter Property="BorderBrush" Value="#8B575D"/></DataTrigger></Style.Triggers>
       </Style></Border.Style>

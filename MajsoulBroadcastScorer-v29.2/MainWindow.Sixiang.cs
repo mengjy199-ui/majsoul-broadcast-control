@@ -68,15 +68,6 @@ public partial class MainWindow
         portrait.SetTransform(settings);
     }
 
-    private ObsSixiangPortraitState? CollectSixiangPortrait(int seat, IDictionary<string, string?> paths)
-    {
-        if (!UsesSixiangPortrait) return null;
-        var portrait = _settings.Players[seat].SixiangPortrait;
-        var path = _settingsStore.ResolveAsset(portrait.Path);
-        paths[ObsOverlayServer.SixiangPortraitAssetKey(seat)] = path;
-        return new(path is not null, VersionOf(path), portrait.Scale, portrait.PosX, portrait.PosY);
-    }
-
     private void ApplySixiangTransform(int seat, SixiangPortraitSettings transform)
     {
         if (!IsSixiang || _savingChanges) return;

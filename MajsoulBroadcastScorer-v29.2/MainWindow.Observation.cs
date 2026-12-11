@@ -68,7 +68,7 @@ public partial class MainWindow
 
     private void ProcessApiState(BroadcastApiState state, DateTimeOffset receivedAt)
     {
-        if (_closingToolWindows) return;
+        if (_closingToolWindows || DeferLiveState(state, receivedAt)) return;
         _lastApiReceivedAt = receivedAt.ToLocalTime();
         ObserveRoundDetails(state);
         try
@@ -109,7 +109,7 @@ public partial class MainWindow
 
     private bool ApplyReadyApiStates()
     {
-        if (_savingChanges)
+        if (_savingChanges || IsRehearsing || _resumingLive)
             return false;
         var ready = _apiStateQueue.DrainReady(
             DateTimeOffset.UtcNow,

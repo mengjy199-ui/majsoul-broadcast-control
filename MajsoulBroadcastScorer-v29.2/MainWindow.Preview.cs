@@ -58,6 +58,7 @@ public partial class MainWindow
 
     private void PreviewWebMessageReceived(object? sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
+        if (IsRehearsing) return;
         try
         {
             using var document = JsonDocument.Parse(e.WebMessageAsJson);

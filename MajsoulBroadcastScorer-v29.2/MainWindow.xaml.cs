@@ -143,6 +143,7 @@ public partial class MainWindow : Window
 
     private void RefreshAll()
     {
+        if (IsRehearsing) return;
         _reducer.UpdateSettings(_settings);
         var display = _reducer.Current;
         var style = OverlayStyleComboBox.SelectedValue switch

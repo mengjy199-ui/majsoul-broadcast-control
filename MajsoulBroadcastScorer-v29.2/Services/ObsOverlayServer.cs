@@ -86,6 +86,7 @@ public sealed record ObsOverlayState(
     ObsSelectedReversalState? SelectedReversal)
 {
     public long Revision { get; init; }
+    public bool IsRehearsal { get; init; }
     public string VerticalNameMode { get; init; } = "nickname";
     public string VerticalNumberMode { get; init; } = "totalPoints";
     public string SanmaNumberMode { get; init; } = "score";
@@ -119,8 +120,10 @@ public sealed class ObsOverlayServer : IDisposable
     private readonly CancellationTokenSource _lifetime = new();
     private readonly Dictionary<string, CachedAsset> _assetCache = new(StringComparer.OrdinalIgnoreCase);
     private static readonly Snapshot Empty = new("{}"u8.ToArray(), "{}"u8.ToArray(),
-        new Dictionary<string, AssetBytes>(), new Dictionary<string, long>());
+        new Dictionary<string, AssetBytes>(), new Dictionary<string, long>(), null, null);
     private Snapshot _snapshot = Empty;
+    private Snapshot _liveSnapshot = Empty;
+    private bool _rehearsing;
     private long _revision;
     private Task? _loopTask;
     private int _disposed;
@@ -151,12 +154,44 @@ public sealed class ObsOverlayServer : IDisposable
     {
         lock (_updateGate)
         {
-            if (_disposed != 0) return;
-            UpdateSnapshot(publishedState, previewState, assetPaths);
+            if (_disposed != 0 || _rehearsing) return;
+            _liveSnapshot = CreateSnapshot(publishedState, previewState, assetPaths);
+            Volatile.Write(ref _snapshot, _liveSnapshot);
         }
     }
 
-    private void UpdateSnapshot(ObsOverlayState publishedState, ObsOverlayState previewState,
+    internal void PublishRehearsal(ObsProjection projection)
+    {
+        lock (_updateGate)
+        {
+            if (_disposed != 0) return;
+            var snapshot = CreateSnapshot(projection.Published with { IsRehearsal = true },
+                projection.Preview with { IsRehearsal = true }, projection.Assets);
+            _rehearsing = true;
+            Volatile.Write(ref _snapshot, snapshot);
+        }
+    }
+
+    internal void EndRehearsal()
+    {
+        lock (_updateGate)
+        {
+            if (!_rehearsing || _disposed != 0) return;
+            _rehearsing = false;
+            _assetCache.Clear();
+            if (_liveSnapshot.PublishedState is { } published && _liveSnapshot.PreviewState is { } preview)
+            {
+                var revision = ++_revision;
+                _liveSnapshot = _liveSnapshot with
+                {
+                    Published = Encode(published, revision), Preview = Encode(preview, revision)
+                };
+            }
+            Volatile.Write(ref _snapshot, _liveSnapshot);
+        }
+    }
+
+    private Snapshot CreateSnapshot(ObsOverlayState publishedState, ObsOverlayState previewState,
         IReadOnlyDictionary<string, string?> assetPaths)
     {
         var assets = new Dictionary<string, AssetBytes>(StringComparer.OrdinalIgnoreCase);
@@ -181,13 +216,16 @@ public sealed class ObsOverlayServer : IDisposable
         }
 
         var revision = ++_revision;
-        var published = JsonSerializer.SerializeToUtf8Bytes(publishedState with { Revision = revision }, JsonOptions);
-        var preview = JsonSerializer.SerializeToUtf8Bytes(previewState with { Revision = revision }, JsonOptions);
+        var published = Encode(publishedState, revision);
+        var preview = Encode(previewState, revision);
         _assetCache.Clear();
         foreach (var entry in updatedCache) _assetCache.Add(entry.Key, entry.Value);
         var versions = AssetVersions(publishedState, previewState);
-        Volatile.Write(ref _snapshot, new Snapshot(published, preview, assets, versions));
+        return new Snapshot(published, preview, assets, versions, publishedState, previewState);
     }
+
+    private static byte[] Encode(ObsOverlayState state, long revision) =>
+        JsonSerializer.SerializeToUtf8Bytes(state with { Revision = revision }, JsonOptions);
 
     private static Dictionary<string, long> AssetVersions(ObsOverlayState published, ObsOverlayState preview)
     {
@@ -333,6 +371,7 @@ public sealed class ObsOverlayServer : IDisposable
             _lifetime.Cancel();
             _listener.Stop();
             _assetCache.Clear();
+            _liveSnapshot = Empty;
             Volatile.Write(ref _snapshot, Empty);
         }
         try { _loopTask?.Wait(TimeSpan.FromSeconds(2)); } catch (AggregateException) { }
@@ -340,7 +379,7 @@ public sealed class ObsOverlayServer : IDisposable
     }
 
     private sealed record Snapshot(byte[] Published, byte[] Preview, IReadOnlyDictionary<string, AssetBytes> Assets,
-        IReadOnlyDictionary<string, long> Versions);
+        IReadOnlyDictionary<string, long> Versions, ObsOverlayState? PublishedState, ObsOverlayState? PreviewState);
     private sealed record AssetBytes(byte[] Bytes, string ContentType);
     private sealed record AssetStamp(string Path, long Length, long LastWriteTicks);
     private sealed record CachedAsset(AssetStamp Stamp, AssetBytes Bytes);

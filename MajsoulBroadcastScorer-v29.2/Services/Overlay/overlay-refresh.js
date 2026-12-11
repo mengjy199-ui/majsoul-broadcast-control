@@ -9,6 +9,7 @@
         if (!state || !Array.isArray(state.players) || state.players.some(player => !player || typeof player !== 'object')) return;
         const revision = Number(state.revision || 0);
         if (revision === lastRevision) return;
+        isRehearsal = state.isRehearsal === true;
         const sixiang = state.layoutStyle === 'sixiangCards';
         const gapConditions = state.layoutStyle === 'gapConditions';
         const sixiangReversal = state.layoutStyle === 'sixiangReversal';

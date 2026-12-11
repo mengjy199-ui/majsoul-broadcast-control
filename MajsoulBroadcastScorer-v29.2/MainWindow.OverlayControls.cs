@@ -4,6 +4,7 @@ using System.Windows;
 using System.Windows.Controls;
 using Microsoft.Win32;
 using MajsoulBroadcastScorer.Core.V27;
+using MajsoulBroadcastScorer.V27.Services;
 
 namespace MajsoulBroadcastScorer.V27;
 
@@ -62,11 +63,7 @@ public partial class MainWindow
         UpdateObs(_reducer.Current);
     }
 
-    private string? ResolveEventFrame() => _settings.EventFrame switch
-    {
-        "mint" or "frieren" => Path.Combine(AppContext.BaseDirectory, "Assets", "Overlay", _settings.EventFrame == "mint" ? "mint-avatar-frame.png" : "frieren-avatar-frame.png"),
-        _ => _settingsStore.ResolveAsset(_settings.EventFrame)
-    };
+    private string? ResolveEventFrame() => ObsOverlayProjection.ResolveEventFrame(_settings.EventFrame, _settingsStore.ResolveAsset);
 
     private string? _frameThumbnailPath;
     private void UpdateFrameControls(LiveDisplayState display)

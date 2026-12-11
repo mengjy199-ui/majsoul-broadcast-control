@@ -19,6 +19,8 @@
   <ItemGroup>
     <Compile Include="..\MajsoulBroadcastScorer-v29.2\Services\SettingsStore.cs" Link="Services\SettingsStore.cs" />
     <Compile Include="..\MajsoulBroadcastScorer-v29.2\Services\ObsOverlayPage.cs" Link="Services\ObsOverlayPage.cs" />
+    <Compile Include="..\MajsoulBroadcastScorer-v29.2\Services\ObsOverlayProjection.cs" Link="Services\ObsOverlayProjection.cs" />
+    <Compile Include="..\MajsoulBroadcastScorer-v29.2\Services\RehearsalOverlay.cs" Link="Services\RehearsalOverlay.cs" />
     <Compile Include="..\MajsoulBroadcastScorer-v29.2\Services\BroadcastApiClient.cs" Link="Services\BroadcastApiClient.cs" />
     <EmbeddedResource Include="..\MajsoulBroadcastScorer-v29.2\Services\Overlay\*" LogicalName="Obs.%(Filename)%(Extension)" />
     <Compile Include="..\MajsoulBroadcastScorer-v29.2\Services\ObsOverlayServer.cs" Link="Services\ObsOverlayServer.cs" />

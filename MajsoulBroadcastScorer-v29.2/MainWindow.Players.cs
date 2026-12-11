@@ -3,6 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Controls;
 using MajsoulBroadcastScorer.Core.V27;
+using MajsoulBroadcastScorer.V27.Services;
 
 namespace MajsoulBroadcastScorer.V27;
 
@@ -288,7 +289,7 @@ public partial class MainWindow
         }
         try
         {
-            var projectedTotals = CalculateReversalResults(display)
+            var projectedTotals = ObsOverlayProjection.CalculateReversalResults(display)
                 .ToDictionary(item => item.Key, item => item.Value.ProjectedTotalPoints);
             _totalPointsDraft.SetAll(projectedTotals, display.GameUuid);
             Array.Fill(_rawTotalInputs, null);
