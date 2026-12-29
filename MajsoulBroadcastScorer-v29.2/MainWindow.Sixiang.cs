@@ -14,7 +14,6 @@ namespace MajsoulBroadcastScorer.V27;
 public partial class MainWindow
 {
     private const string SixiangStyleName = "四象战·纯选手框";
-    private const string SixiangReversalStyleName = "四象战·逆转分析";
     private static readonly KeyValuePair<SixiangNumber, string>[] SixiangNumbers =
     [
         new(SixiangNumber.GamePoints, "本场精算点"),
@@ -32,9 +31,7 @@ public partial class MainWindow
     private long _portraitChangeVersion;
     private long _portraitSavedVersion;
     private bool IsSixiang => _stylePublication.PublishedStyle == OverlayLayoutStyle.SixiangCards;
-    private bool UsesSixiangPortrait => SixiangPointBook.Supports(_stylePublication.PublishedStyle);
-    private bool ShowsSixiangPrior => _stylePublication.PublishedStyle == OverlayLayoutStyle.SixiangReversal ||
-        IsSixiang && UsesSixiangNumber(SixiangNumber.TotalPoints);
+    private bool ShowsSixiangPrior => IsSixiang && UsesSixiangNumber(SixiangNumber.TotalPoints);
 
     private bool UsesSixiangNumber(SixiangNumber number) =>
         _settings.SixiangPrimary == number || _settings.SixiangSecondary == number;
@@ -52,8 +49,8 @@ public partial class MainWindow
     private void UpdateSixiangPortraitEditor(PlayerEditorViewModel editor, SixiangPortraitSettings settings)
     {
         var portrait = editor.Portrait;
-        portrait.ShowFor(UsesSixiangPortrait, IsSixiang);
-        if (!UsesSixiangPortrait) return;
+        portrait.ShowFor(IsSixiang);
+        if (!IsSixiang) return;
 
         var path = _settingsStore.ResolveAsset(settings.Path);
         var version = VersionOf(path);
@@ -107,7 +104,7 @@ public partial class MainWindow
 
     private async void UploadSixiangPortrait_Click(object sender, RoutedEventArgs e)
     {
-        if (!UsesSixiangPortrait || _savingChanges || sender is not Button { DataContext: PlayerEditorViewModel editor }) return;
+        if (!IsSixiang || _savingChanges || sender is not Button { DataContext: PlayerEditorViewModel editor }) return;
         var original = _settings.Players[editor.Seat];
         var account = original.AccountId;
         var existingPath = original.SixiangPortrait.Path;
@@ -137,9 +134,8 @@ public partial class MainWindow
 
     private async void EditSixiangPortrait_Click(object sender, RoutedEventArgs e)
     {
-        if (!UsesSixiangPortrait || _savingChanges || sender is not Button { DataContext: PlayerEditorViewModel editor } button) return;
+        if (!IsSixiang || _savingChanges || sender is not Button { DataContext: PlayerEditorViewModel editor } button) return;
         var clear = Equals(button.Tag, "clear");
-        if (!clear && !IsSixiang) return;
         var player = _settings.Players[editor.Seat];
         if (clear) player.SixiangPortrait.Clear();
         else player.SixiangPortrait.ResetTransform();
@@ -159,8 +155,8 @@ public partial class MainWindow
     private void UpdateSixiangControls(LiveDisplayState display)
     {
         SixiangControls.Visibility = IsSixiang ? Visibility.Visible : Visibility.Collapsed;
-        EventFrameControls.Visibility = UsesSixiangPortrait ? Visibility.Collapsed : Visibility.Visible;
-        if (!UsesSixiangPortrait) return;
+        EventFrameControls.Visibility = IsSixiang ? Visibility.Collapsed : Visibility.Visible;
+        if (!IsSixiang) return;
         ShowTotalCheckBox.Visibility = Visibility.Collapsed;
         OverlayStyleStatusText.Text = display.Players.Count == 4
             ? _sixiangError ?? _scoreDeltaSaveErrors.GetValueOrDefault(4) ?? "四象战 · 四人选手框"
@@ -169,7 +165,7 @@ public partial class MainWindow
 
     private void RecordSixiangPoints(BroadcastObserveState observe)
     {
-        if (!UsesSixiangPortrait || !observe.Ended || observe.Players.Count != 4) return;
+        if (!IsSixiang || !observe.Ended || observe.Players.Count != 4) return;
         try
         {
             _sixiangPointBook.Record(_stylePublication.PublishedStyle,
@@ -244,14 +240,12 @@ public sealed class SixiangPortraitEditor : INotifyPropertyChanged
 {
     private SixiangPortraitSettings _transform = new();
     private bool _visible;
-    private bool _transformVisible;
 
     public event PropertyChangedEventHandler? PropertyChanged;
     internal event Action<SixiangPortraitSettings>? TransformEdited;
 
     public Visibility Visibility => _visible ? Visibility.Visible : Visibility.Collapsed;
     public Visibility AvatarVisibility => _visible ? Visibility.Collapsed : Visibility.Visible;
-    public Visibility TransformVisibility => _transformVisible ? Visibility.Visible : Visibility.Collapsed;
     public ImageSource? Preview { get; private set; }
     public string PreviewHint => PreviewPath is null ? "未上传" : "无法预览";
     internal string? PreviewPath { get; private set; }
@@ -267,17 +261,12 @@ public sealed class SixiangPortraitEditor : INotifyPropertyChanged
     private static string FormatOffset(double value) =>
         value.ToString("+0.#;-0.#;0", CultureInfo.InvariantCulture) + "%";
 
-    internal void ShowFor(bool visible, bool transformVisible)
+    internal void ShowFor(bool visible)
     {
         if (_visible != visible)
         {
             _visible = visible;
             Notify(nameof(Visibility), nameof(AvatarVisibility));
-        }
-        if (_transformVisible != transformVisible)
-        {
-            _transformVisible = transformVisible;
-            Notify(nameof(TransformVisibility));
         }
     }
 

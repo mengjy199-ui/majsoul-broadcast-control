@@ -6,11 +6,7 @@
     const matchText = document.getElementById('match');
     const titles = document.getElementById('titles');
     const playersRoot = document.getElementById('players');
-    const gapPanel = document.getElementById('gap-panel');
     const playerNodes = [];
-    let gapNodes;
-    const sixiangReversalPanel = document.getElementById('sixiang-reversal');
-    const sixiangReversalNodes = createReversalView();
     const previewMode = new URLSearchParams(location.search).get('preview') === '1';
     const scoreDeltaFormat = new Intl.NumberFormat('zh-CN', {
       signDisplay: 'exceptZero', maximumFractionDigits: 1, useGrouping: false
@@ -85,10 +81,20 @@
     }
     for (let i = 0; i < 4; i++) playerNodes.push(makePlayer(i));
 
-    function makeOpponentLine(label) {
-      const root = document.createElement('div'); root.className = 'gap-defense-line';
-      const labelNode = document.createElement('span'); labelNode.className = 'gap-defense-label'; labelNode.textContent = label;
-      const value = document.createElement('strong');
-      root.append(labelNode, value);
-      return { root, value };
+    function applyAsset(element, hasImage, url, version) {
+      if (!hasImage) { element.style.display = 'none'; element.removeAttribute('src'); return; }
+      const next = `${url}?v=${version || 0}`;
+      if (element.getAttribute('src') !== next) element.src = next;
+      element.style.display = 'block';
+    }
+
+    function applyAvatarFrame(frame, shell, player) {
+      const mode = player && player.avatarFrameMode || 'default';
+      const hasCustom = (mode === 'custom' || mode === 'mint') && player && player.hasAvatarFrame;
+      frame.style.maskImage = mode === 'mint' ? 'radial-gradient(circle closest-side, transparent 74%, black 76%)' : '';
+      applyAsset(frame, hasCustom, `/asset/avatar-frame-${player ? player.seat : 0}`, player && player.avatarFrameVersion);
+      if (shell) {
+        shell.classList.toggle('frame-hidden', mode !== 'default');
+        shell.classList.toggle('frame-disabled', mode === 'hidden');
+      }
     }

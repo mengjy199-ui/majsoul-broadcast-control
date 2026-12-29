@@ -15,7 +15,7 @@ public sealed class ObsOverlayServerTests
         server.Start();
         server.Update(
             State("verticalAvatar"),
-            State("gapConditions") with { VerticalNameMode = "teamName", VerticalNumberMode = "score" },
+            State("verticalMatch") with { VerticalNameMode = "teamName", VerticalNumberMode = "score" },
             new Dictionary<string, string?>());
 
         using var client = new HttpClient { Timeout = TimeSpan.FromSeconds(3) };
@@ -23,7 +23,7 @@ public sealed class ObsOverlayServerTests
         var preview = JsonDocument.Parse(await client.GetStringAsync($"http://127.0.0.1:{port}/api/preview-state"));
 
         Assert.Equal("verticalAvatar", published.RootElement.GetProperty("layoutStyle").GetString());
-        Assert.Equal("gapConditions", preview.RootElement.GetProperty("layoutStyle").GetString());
+        Assert.Equal("verticalMatch", preview.RootElement.GetProperty("layoutStyle").GetString());
         Assert.Equal("nickname", published.RootElement.GetProperty("verticalNameMode").GetString());
         Assert.Equal("teamName", preview.RootElement.GetProperty("verticalNameMode").GetString());
         Assert.Equal("score", preview.RootElement.GetProperty("verticalNumberMode").GetString());
@@ -97,13 +97,13 @@ public sealed class ObsOverlayServerTests
             Assert.Equal(HttpStatusCode.NotFound, stale.StatusCode);
             Assert.Equal(new byte[] { 4, 5, 6 }, await client.GetByteArrayAsync("/asset/avatar-0?v=639250000000000000"));
 
-            server.Update(State("sixiangReversal") with { Players = [player with { HasAvatar = false }] },
+            server.Update(State("sixiangCards") with { Players = [player with { HasAvatar = false }] },
                 new Dictionary<string, string?> { [key] = portrait });
-            using var reversal = JsonDocument.Parse(await client.GetStringAsync("/api/state"));
-            Assert.Equal("sixiangReversal", reversal.RootElement.GetProperty("layoutStyle").GetString());
-            var reversed = reversal.RootElement.GetProperty("players")[0];
-            Assert.False(reversed.GetProperty("hasAvatar").GetBoolean());
-            Assert.Equal(crop.GetRawText(), reversed.GetProperty("sixiangPortrait").GetRawText());
+            using var cards = JsonDocument.Parse(await client.GetStringAsync("/api/state"));
+            Assert.Equal("sixiangCards", cards.RootElement.GetProperty("layoutStyle").GetString());
+            var card = cards.RootElement.GetProperty("players")[0];
+            Assert.False(card.GetProperty("hasAvatar").GetBoolean());
+            Assert.Equal(crop.GetRawText(), card.GetProperty("sixiangPortrait").GetRawText());
             Assert.Equal(new byte[] { 4, 5, 6 }, await client.GetByteArrayAsync("/asset/sixiang-portrait-0?v=12"));
             using var legacyAvatar = await client.GetAsync("/asset/avatar-0");
             Assert.Equal(HttpStatusCode.NotFound, legacyAvatar.StatusCode);
@@ -217,8 +217,5 @@ public sealed class ObsOverlayServerTests
         50,
         new ObsAssetLayout(false, 0, 0, 0, 0, 0),
         new ObsAssetLayout(false, 0, 0, 0, 0, 0),
-        0,
-        [],
-        [],
-        null);
+        []);
 }

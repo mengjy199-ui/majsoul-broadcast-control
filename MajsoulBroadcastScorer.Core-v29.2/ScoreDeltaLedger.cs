@@ -2,7 +2,7 @@ using System.Text.Json;
 
 namespace MajsoulBroadcastScorer.Core.V27;
 
-public sealed class ScoreDeltaLedger(string? path, int playerCount, bool calculationPoints = false)
+public sealed class ScoreDeltaLedger(string path, int playerCount, bool calculationPoints = false)
 {
     private readonly int _startingScore = playerCount switch
     {
@@ -16,7 +16,7 @@ public sealed class ScoreDeltaLedger(string? path, int playerCount, bool calcula
 
     private Dictionary<string, Result> LoadResults()
     {
-        if (path is null || !File.Exists(path)) return new(StringComparer.Ordinal);
+        if (!File.Exists(path)) return new(StringComparer.Ordinal);
         var results = JsonSerializer.Deserialize<Dictionary<string, Result>>(File.ReadAllText(path), V27SettingsJson.Options);
         if (results is null || results.Values.Any(result => result?.Deltas is null || result.ContestId is null))
             throw new JsonException("累计账本包含空记录。");
@@ -34,7 +34,7 @@ public sealed class ScoreDeltaLedger(string? path, int playerCount, bool calcula
             observe.Players.Select(player => player.AccountId).Distinct().Count() != playerCount)
             return false;
 
-        var points = calculationPoints ? ReversalConditionCalculator.CalculatePoints(scores) : null;
+        var points = calculationPoints ? FourPlayerPoints.CalculatePoints(scores) : null;
         var deltas = observe.Players.ToDictionary(player => player.AccountId, player =>
             points is null ? scores[player.Seat] - _startingScore : (int)(points[player.Seat] * 1000m));
         if (Results.TryGetValue(observe.GameUuid, out var existing))
@@ -50,13 +50,10 @@ public sealed class ScoreDeltaLedger(string? path, int playerCount, bool calcula
         {
             [observe.GameUuid] = new(contestId, deltas)
         };
-        if (path is not null)
-        {
-            var temporary = path + ".tmp";
-            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-            File.WriteAllText(temporary, JsonSerializer.Serialize(updated, V27SettingsJson.Options));
-            File.Move(temporary, path, true);
-        }
+        var temporary = path + ".tmp";
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        File.WriteAllText(temporary, JsonSerializer.Serialize(updated, V27SettingsJson.Options));
+        File.Move(temporary, path, true);
         _results = updated;
         return true;
     }

@@ -94,14 +94,11 @@ public sealed class SixiangPortraitTests
             await store.SaveAsync(settings);
             settings = await store.LoadAsync();
             Assert.Empty(settings.Players[0].SixiangPortrait.Path);
-            settings.OverlayStyle = OverlayLayoutStyle.SixiangReversal;
+            settings.OverlayStyle = OverlayLayoutStyle.SixiangCards;
             var portraitFile = Path.Combine(directory.FullName, "source.png");
             await File.WriteAllBytesAsync(portraitFile, [4, 5, 6]);
             var portraitPath = await store.ImportAssetAsync(portraitFile, "sixiang-portrait-0-123");
             settings.Players[0].SixiangPortrait = new() { Path = portraitPath, Scale = 6, PosX = -80, PosY = 79.5 };
-            await store.SaveAsync(settings);
-            settings = await store.LoadAsync();
-            settings.OverlayStyle = OverlayLayoutStyle.SixiangCards;
             await store.SaveAsync(settings);
             settings = await store.LoadAsync();
             Assert.Equal(portraitPath, settings.Players[0].SixiangPortrait.Path);
@@ -116,7 +113,7 @@ public sealed class SixiangPortraitTests
             Assert.Equal((6, -80, 79.5), (player.SixiangPortrait.Scale, player.SixiangPortrait.PosX, player.SixiangPortrait.PosY));
 
             settings = await store.LoadAsync();
-            settings.OverlayStyle = OverlayLayoutStyle.SixiangReversal;
+            settings.OverlayStyle = OverlayLayoutStyle.SixiangCards;
             settings.Players[0].SixiangPortrait.Clear();
             await store.SaveAsync(settings);
             player = (await store.LoadAsync()).Players[0];

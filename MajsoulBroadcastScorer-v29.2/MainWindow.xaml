@@ -123,8 +123,7 @@
 
     <Border BorderBrush="#2C3B4B" BorderThickness="0,0,0,1" Padding="2,0,2,15" Margin="0,0,0,18">
       <Grid>
-        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
           <Ellipse x:Name="ConnectionIndicator" Width="9" Height="9" Fill="#EF5350" Margin="0,0,10,0"/>
           <TextBlock x:Name="ApiStatusText" FontSize="14" FontWeight="SemiBold" Text="未连接"
@@ -135,17 +134,10 @@
                  FontFamily="Consolas" FontSize="13" Foreground="{StaticResource AppMutedTextBrush}" MinHeight="0"
                  HorizontalAlignment="Right" VerticalAlignment="Center" Padding="4,0" Margin="0"
                  AutomationProperties.Name="OBS 浏览器源网址" ToolTip="选中后可复制到 OBS 浏览器源"/>
-        <TextBlock x:Name="DeskEnabledHint" Grid.Column="2" Text="导播台同步已启用" Visibility="Collapsed"
-                   Foreground="#E4C386" VerticalAlignment="Center" Margin="14,0,0,0" ToolTip="可在「选手与样式」下方的「更多工具」中关闭"/>
-        <Border x:Name="RehearsalBanner" Grid.Row="1" Grid.ColumnSpan="3" Margin="0,12,0,0" Padding="10,7"
-                CornerRadius="6" Background="#503715" Visibility="Collapsed">
-          <TextBlock Text="彩排模式中 · 模拟数据不会写入正式战报与账本" Foreground="#FFE6AF"
-                     FontWeight="SemiBold" TextWrapping="Wrap" AutomationProperties.LiveSetting="Assertive"/>
-        </Border>
       </Grid>
     </Border>
 
-    <StackPanel x:Name="LiveShortcuts" Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,16">
+    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,16">
       <RadioButton x:Name="ObserveTab" Style="{StaticResource WorkspaceTab}" Content="观战登录与选局" IsChecked="True" Click="WorkspaceTab_Click"/>
       <RadioButton x:Name="PlayersTab" Style="{StaticResource WorkspaceTab}" Content="选手与样式" Click="WorkspaceTab_Click"/>
       <RadioButton x:Name="ReportsTab" Style="{StaticResource WorkspaceTab}" Content="对局记录" Click="WorkspaceTab_Click"/>
@@ -257,7 +249,7 @@
                   <Grid.ColumnDefinitions><ColumnDefinition Width="92"/><ColumnDefinition Width="270"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                   <TextBlock Text="OBS 样式" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
                   <ComboBox x:Name="OverlayStyleComboBox" Grid.Column="1" SelectedValuePath="Content" SelectionChanged="OverlayStyle_Changed" AutomationProperties.Name="OBS 样式">
-                    <ComboBoxItem Content="选手卡"/><ComboBoxItem x:Name="LegacyReversalItem" Content="逆转分析" Visibility="Collapsed"/><ComboBoxItem Content="四象战·纯选手框"/><ComboBoxItem x:Name="SixiangReversalItem" Content="四象战·逆转分析" Visibility="Collapsed"/>
+                    <ComboBoxItem Content="选手卡"/><ComboBoxItem Content="四象战·纯选手框"/>
                   </ComboBox>
                   <TextBlock x:Name="OverlayStyleStatusText" Grid.Column="2" Margin="20,0,0,0" FontSize="12" Foreground="{StaticResource AppMutedTextBrush}" VerticalAlignment="Center" TextWrapping="Wrap"/>
                 </Grid>
@@ -295,17 +287,6 @@
                   </ComboBox>
               </StackPanel>
 
-              <GroupBox x:Name="GapSettingsGroup" Header="分差与逆转设置" Margin="0,0,0,14" Padding="18,14">
-                <Grid>
-                  <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition Width="*"/><ColumnDefinition Width="100"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                  <TextBlock Text="展示选手" VerticalAlignment="Center"/>
-                  <ComboBox x:Name="GapPlayerComboBox" Grid.Column="1" SelectedValuePath="Tag" SelectionChanged="GapSettings_Changed"/>
-                  <TextBlock Grid.Column="2" Text="计算目标" VerticalAlignment="Center" Margin="20,0,0,0"/>
-                  <ComboBox x:Name="GapTargetComboBox" Grid.Column="3" SelectedValuePath="Content" SelectionChanged="GapSettings_Changed">
-                    <ComboBoxItem Content="逆转上一位"/><ComboBoxItem Content="逆转前二"/><ComboBoxItem Content="逆转一位"/>
-                  </ComboBox>
-                </Grid>
-              </GroupBox>
 
               <Grid Margin="2,2,2,8">
                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
@@ -376,9 +357,9 @@
                           <WrapPanel>
                             <Button Content="上传立绘" Click="UploadSixiangPortrait_Click" Padding="6" FontSize="12" MinWidth="0"/>
                             <Button Content="清空立绘" Tag="clear" Click="EditSixiangPortrait_Click" Padding="6" FontSize="12" MinWidth="0"/>
-                            <Button Content="重置" Visibility="{Binding Portrait.TransformVisibility}" Click="EditSixiangPortrait_Click" Padding="6" FontSize="12" MinWidth="0"/>
+                            <Button Content="重置" Click="EditSixiangPortrait_Click" Padding="6" FontSize="12" MinWidth="0"/>
                           </WrapPanel>
-                          <StackPanel Visibility="{Binding Portrait.TransformVisibility}">
+                          <StackPanel>
                             <DockPanel Margin="0,4,0,0">
                               <TextBlock DockPanel.Dock="Right" Text="{Binding Portrait.ScaleText}"/>
                               <TextBlock Text="缩放" Foreground="{StaticResource AppMutedTextBrush}"/>
@@ -433,13 +414,6 @@
                     <TextBlock Text="选手间距"/><Slider Name="CardGap" Minimum="0" Maximum="64" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="CardLayout_Changed" PreviewMouseLeftButtonUp="SanmaGap_Commit" LostKeyboardFocus="SanmaGap_Commit" KeyUp="SanmaGap_Commit"/>
                   </UniformGrid></StackPanel></Expander>
               </StackPanel>
-              <Expander Header="更多工具" Margin="4,16,4,8">
-                <WrapPanel Margin="0,12,0,0">
-                  <CheckBox x:Name="ShowReversalOptions" Content="显示逆转分析样式" VerticalAlignment="Center" Click="ToggleReversal_Click"/>
-                  <Button Content="导播台同步" Click="OpenDeskSync_Click" Margin="18,0,8,0"/>
-                  <Button Content="赛前彩排" Click="OpenRehearsal_Click"/>
-                </WrapPanel>
-              </Expander>
             </StackPanel>
           </ScrollViewer>
           <ScrollViewer x:Name="DetailsPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

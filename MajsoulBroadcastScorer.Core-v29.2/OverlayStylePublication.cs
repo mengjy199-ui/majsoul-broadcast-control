@@ -15,7 +15,7 @@ public sealed class OverlayStylePublication
     public bool Select(OverlayLayoutStyle style)
     {
         PreviewStyle = style;
-        if ((style is OverlayLayoutStyle.GapConditions or OverlayLayoutStyle.TeamMode or OverlayLayoutStyle.VerticalMatch) && PublishedStyle != style)
+        if ((style is OverlayLayoutStyle.TeamMode or OverlayLayoutStyle.VerticalMatch) && PublishedStyle != style)
             return false;
 
         var changed = PublishedStyle != style;

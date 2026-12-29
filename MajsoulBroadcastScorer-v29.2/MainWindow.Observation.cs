@@ -70,7 +70,7 @@ public partial class MainWindow
 
     private void ProcessApiState(BroadcastApiState state, DateTimeOffset receivedAt)
     {
-        if (_closingToolWindows || DeferLiveState(state, receivedAt)) return;
+        if (_closingToolWindows) return;
         _lastApiReceivedAt = receivedAt.ToLocalTime();
         ObserveRoundDetails(state);
         try
@@ -81,7 +81,6 @@ public partial class MainWindow
                 {
                     RecordScoreDeltaResult(observe);
                     RecordSixiangPoints(observe);
-                    ObserveDeskSettlement(observe);
                 }
                 var timestamp = state.ServerTime > 0
                     ? DateTimeOffset.FromUnixTimeMilliseconds(state.ServerTime)
@@ -112,7 +111,7 @@ public partial class MainWindow
 
     private bool ApplyReadyApiStates()
     {
-        if (_savingChanges || IsRehearsing || _resumingLive)
+        if (_savingChanges)
             return false;
         var ready = _apiStateQueue.DrainReady(
             DateTimeOffset.UtcNow,
@@ -218,7 +217,6 @@ public partial class MainWindow
     private void MainWindow_Closed(object? sender, EventArgs e)
     {
         _apiUiLifetime.Cancel();
-        _deskSync.Dispose();
         CloseToolWindows();
         _apiDelayTimer.Stop();
         _apiDelayTimer.Tick -= ApiDelayTimer_Tick;

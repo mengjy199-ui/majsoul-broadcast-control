@@ -45,7 +45,7 @@ public sealed class SanmaScoreTests
     }
 
     [Fact]
-    public void SixiangReversalUsesConfirmedCardPriorForTsumoAndRonWhileLegacyUsesItsOwnPoints()
+    public void SixiangCardsUseConfirmedPriorWithoutChangingOrdinaryTotals()
     {
         var directory = Directory.CreateTempSubdirectory();
         try
@@ -59,35 +59,21 @@ public sealed class SanmaScoreTests
             Assert.True(reducer.Apply(new BroadcastApiState { Observe = Game("live", accounts, [25000, 25000, 25000, 25000], ended: false) }, bindPlayerAccounts: true));
             var display = reducer.Current;
             var previous = book.GetPrior(display, "contest", settings);
-            var before = ObsReversalProjection.Create(display, 3, ReversalTargetMode.FirstPlace, previous);
-
+            Assert.Equal(-21m, previous[104]);
             SixiangPointBook.SetManualPrior(settings, "contest", 104, 22m, book.RecordedPrior("contest", 104, "live"));
             settings = V27SettingsJson.Deserialize(V27SettingsJson.Serialize(settings));
-            settings.OverlayStyle = OverlayLayoutStyle.SixiangReversal;
-            settings = V27SettingsJson.Deserialize(V27SettingsJson.Serialize(settings));
-            Assert.Equal(OverlayLayoutStyle.SixiangReversal, settings.OverlayStyle);
             var prior = book.GetPrior(display, "contest", settings);
-            var actual = Assert.IsType<ObsSelectedReversalState>(ObsReversalProjection.Create(display, 3, ReversalTargetMode.FirstPlace, prior));
-            var expected = ReversalConditionCalculator.AnalyzeSelected(display.Players.Select(player =>
-                new ReversalPlayerInput(player.Seat, player.Wind, player.Score, player.Seat == 3 ? 22m : previous[player.AccountId])).ToArray(),
-                display.Honba, display.RiichiSticks, 3, ReversalTargetMode.FirstPlace);
-
-            Assert.Equal(22m, actual.StartPoints);
-            Assert.Equal(expected.Tsumo?.Display, actual.Tsumo);
-            Assert.Equal(expected.DirectRon?.Display, actual.DirectRon);
-            Assert.Equal(expected.OpponentThresholds.Select(item => item.RonToTarget?.Display ?? "六倍役满仍不足"),
-                actual.OpponentThresholds.Select(item => item.RonToTarget));
-            Assert.NotEqual((before?.Tsumo, before?.DirectRon), (actual.Tsumo, actual.DirectRon));
-            Assert.Equal(200m, ObsReversalProjection.Create(display, 3, ReversalTargetMode.FirstPlace)?.StartPoints);
-            var withoutAccount = display with { Players = display.Players.Select(player =>
-                player.Seat == 3 ? player with { AccountId = 0 } : player).ToArray() };
-            Assert.Equal(200m, ObsReversalProjection.Create(withoutAccount, 3, ReversalTargetMode.FirstPlace, prior)?.StartPoints);
+            Assert.Equal(22m, prior[104]);
+            Assert.Equal(200m, settings.Players[3].TotalPoints);
+            var cards = ProjectCards(display, settings, prior);
+            Assert.Equal(-15m, cards.Players[3].SixiangGamePoints);
+            Assert.Equal(7m, cards.Players[3].SixiangTotalPoints);
         }
         finally { directory.Delete(true); }
     }
 
     [Fact]
-    public void SixiangReversalRecordsFinalIntoTheSameBookAndExcludesItWhileDisplayed()
+    public void SixiangCardsExcludeTheCurrentFinalFromThePrior()
     {
         var directory = Directory.CreateTempSubdirectory();
         try
@@ -97,20 +83,20 @@ public sealed class SanmaScoreTests
             long[] accounts = [104, 101, 102, 103];
             int[] scores = [40000, 30000, 20000, 10000];
             var final = Game("final", accounts, scores);
-            Assert.False(book.Record(OverlayLayoutStyle.GapConditions, "contest", final));
+            Assert.False(book.Record(OverlayLayoutStyle.VerticalMatch, "contest", final));
             Assert.False(File.Exists(path));
-            Assert.True(book.Record(OverlayLayoutStyle.SixiangReversal, "contest", final));
+            Assert.True(book.Record(OverlayLayoutStyle.SixiangCards, "contest", final));
             book = new SixiangPointBook(path);
             Assert.False(book.Record(OverlayLayoutStyle.SixiangCards, "contest", final));
 
-            var settings = new V27Settings { OverlayStyle = OverlayLayoutStyle.SixiangReversal, LastSettlementGameUuid = "final" };
+            var settings = new V27Settings { OverlayStyle = OverlayLayoutStyle.SixiangCards, LastSettlementGameUuid = "final" };
             settings.Players[0].TotalPoints = 900m;
             var reducer = new LiveStateReducer(settings);
             Assert.True(reducer.Apply(new BroadcastApiState { Observe = final }, bindPlayerAccounts: true));
             var priorAtFinal = book.GetPrior(reducer.Current, "contest", settings);
             Assert.Equal(0m, priorAtFinal[104]);
-            var expectedFinal = ReversalConditionCalculator.CalculatePoints(scores)[0];
-            Assert.Equal(expectedFinal, ObsReversalProjection.Create(reducer.Current, 0, ReversalTargetMode.FirstPlace, priorAtFinal)?.ProjectedTotalPoints);
+            var expectedFinal = FourPlayerPoints.CalculatePoints(scores)[0];
+            Assert.Equal(expectedFinal, ProjectCards(reducer.Current, settings, priorAtFinal).Players[0].SixiangTotalPoints);
 
             settings.OverlayStyle = OverlayLayoutStyle.SixiangCards;
             Assert.True(reducer.Apply(new BroadcastApiState
@@ -136,7 +122,7 @@ public sealed class SanmaScoreTests
             Assert.True(ledger.Record("contest", first));
             ledger = new ScoreDeltaLedger(path, 4, calculationPoints: true);
             Assert.False(ledger.Record("contest", first));
-            var points = ReversalConditionCalculator.CalculatePoints(scores);
+            var points = FourPlayerPoints.CalculatePoints(scores);
             Assert.Equal(points[0], ledger.Total("contest", 101, "next"));
             Assert.Equal(0, ledger.Total("contest", 101, "first"));
             var next = Game("next", [102, 103, 104, 101], scores);
@@ -302,6 +288,33 @@ public sealed class SanmaScoreTests
         }, bindPlayerAccounts: true));
         Assert.Equal(4, reducer.Current.Players.Count);
         Assert.Equal("手工队名", reducer.Current.Players[0].TeamName);
+    }
+
+    private static ObsOverlayState ProjectCards(LiveDisplayState display, V27Settings settings, Dictionary<long, decimal> prior) =>
+        ObsOverlayProjection.Build(display, settings, settings.OverlayStyle, settings.OverlayStyle,
+            new VerticalCardPublication(settings), _ => null, null, new Dictionary<long, decimal>(), prior, null).Published;
+
+    [Fact]
+    public void OrdinaryCardsKeepSeatTieBreakAndAddRiichiOnlyOnce()
+    {
+        Assert.Equal(new decimal[] { 16, 5, -5, -16 },
+            FourPlayerPoints.CalculatePoints([25000, 25000, 25000, 24000], 1));
+        var settings = new V27Settings { OverlayStyle = OverlayLayoutStyle.VerticalMatch };
+        var reducer = new LiveStateReducer(settings);
+        Assert.True(reducer.Apply(new BroadcastApiState
+        {
+            Observe = Game("ordinary", [101, 102, 103, 104], [30000, 40000, 20000, 10000])
+        }));
+        var display = reducer.Current;
+        display = display with { Players = display.Players.Select(p => p with { TotalPoints = 12m }).ToArray() };
+        var points = FourPlayerPoints.Project(display);
+        Assert.Equal(new PlayerPoints(10m, 22m), points[0]);
+        Assert.Equal(new PlayerPoints(30m, 42m), points[1]);
+        var cards = ObsOverlayProjection.Build(display, settings, settings.OverlayStyle, settings.OverlayStyle,
+            new VerticalCardPublication(settings), _ => null, null, new Dictionary<long, decimal>(), new Dictionary<long, decimal>(), points).Published;
+        Assert.Equal(22m, cards.Players[0].TotalPoints);
+        Assert.Equal(30m, cards.Players[1].GamePoints);
+        Assert.Throws<ArgumentException>(() => FourPlayerPoints.Project(display with { Players = display.Players.Take(3).ToArray() }));
     }
 
     private static BroadcastObserveState Game(string uuid, long[] accounts, int[] scores, bool ended = true) => new()

@@ -9,20 +9,10 @@
         if (!state || !Array.isArray(state.players) || state.players.some(player => !player || typeof player !== 'object')) return;
         const revision = Number(state.revision || 0);
         if (revision === lastRevision) return;
-        isRehearsal = state.isRehearsal === true;
         const sixiang = state.layoutStyle === 'sixiangCards';
-        const gapConditions = state.layoutStyle === 'gapConditions';
-        const sixiangReversal = state.layoutStyle === 'sixiangReversal';
         stage.classList.toggle('sixiang', sixiang);
-        stage.classList.toggle('gap-conditions', gapConditions);
-        stage.classList.toggle('sixiang-reversal', sixiangReversal);
         if (sixiang) {
           renderSixiang(state);
-          lastRevision = revision;
-          return;
-        }
-        if (sixiangReversal) {
-          renderSixiangReversal(state);
           lastRevision = revision;
           return;
         }
@@ -63,12 +53,6 @@
         titles.style.top = `${Math.min(760, logoBottom + 18)}px`;
         department.textContent = state.department || '';
         matchText.textContent = state.matchText || '';
-        if (gapConditions) {
-          renderGapPanel(state);
-          lastRevision = revision;
-          return;
-        }
-
         for (let i = 0; i < playerNodes.length; i++) {
           const player = (state.players || [])[i];
           const nodes = playerNodes[i];

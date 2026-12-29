@@ -38,7 +38,7 @@ public partial class MainWindow
                 }
                 else
                 {
-                    editor.TotalVisibility = display.Players.Count == 4 && !UsesSixiangPortrait ? Visibility.Visible : Visibility.Collapsed;
+                    editor.TotalVisibility = display.Players.Count == 4 && !IsSixiang ? Visibility.Visible : Visibility.Collapsed;
                     editor.TotalLabel = "此前累计精算点";
                     editor.CanEditTotal = true;
                     editor.Total = _rawTotalInputs[shown.Seat] ?? FormatSigned(_totalPointsDraft.IsDirty(shown.Seat)
@@ -267,7 +267,7 @@ public partial class MainWindow
     private void StageProjectedTotals_Click(object sender, RoutedEventArgs e)
     {
         var display = _reducer.Current;
-        if (UsesSixiangPortrait || ScoreDeltaPlayerCount(_stylePublication.PublishedStyle) > 0 || display.Players.Count == 3)
+        if (IsSixiang || ScoreDeltaPlayerCount(_stylePublication.PublishedStyle) > 0 || display.Players.Count == 3)
             return;
         if (!display.Ended)
         {
@@ -287,7 +287,7 @@ public partial class MainWindow
         }
         try
         {
-            var projectedTotals = ObsOverlayProjection.CalculateReversalResults(display)
+            var projectedTotals = FourPlayerPoints.Project(display)
                 .ToDictionary(item => item.Key, item => item.Value.ProjectedTotalPoints);
             _totalPointsDraft.SetAll(projectedTotals, display.GameUuid);
             Array.Fill(_rawTotalInputs, null);
@@ -312,7 +312,7 @@ public partial class MainWindow
         if (StageProjectedTotalsButton is null || CumulativeSettlementHintText is null)
             return;
         StageProjectedTotalsButton.IsEnabled = false;
-        if (UsesSixiangPortrait)
+        if (IsSixiang)
         {
             StageProjectedTotalsButton.Content = "四象战自动累计";
             CumulativeSettlementHintText.Text = _sixiangError ?? "收到有效四人终局后，精算点与得失分自动入账。";
@@ -353,7 +353,7 @@ public partial class MainWindow
             return;
         }
 
-        var results = GetCachedReversalResults(display);
+        var results = GetCachedPoints(display);
         if (results.Count != 4)
         {
             StageProjectedTotalsButton.Content = "等待完整终局数据";
@@ -409,7 +409,7 @@ public partial class MainWindow
 
     private async Task UploadPlayerImageAsync(object sender, bool frame)
     {
-        if (UsesSixiangPortrait || _savingChanges || sender is not Button { DataContext: PlayerEditorViewModel editor }) return;
+        if (IsSixiang || _savingChanges || sender is not Button { DataContext: PlayerEditorViewModel editor }) return;
         var account = _settings.Players[editor.Seat].AccountId;
         var initialPath = PathFor(_settings.Players[editor.Seat]);
         var path = PickImage();
@@ -421,7 +421,7 @@ public partial class MainWindow
             var target = account > 0 ? _settings.Players.FirstOrDefault(player => player.AccountId == account)
                 : _settings.Players[editor.Seat];
             if (_closingToolWindows) return;
-            if (_savingChanges || UsesSixiangPortrait || target is null || target.AccountId != account || PathFor(target) != initialPath)
+            if (_savingChanges || IsSixiang || target is null || target.AccountId != account || PathFor(target) != initialPath)
             {
                 PlayerInputStatusText.Text = "上传期间选手或素材发生变化，请重新选择图片。";
                 return;

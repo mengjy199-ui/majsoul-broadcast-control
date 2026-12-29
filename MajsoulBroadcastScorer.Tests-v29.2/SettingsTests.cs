@@ -111,30 +111,25 @@ public sealed class SettingsTests
         Assert.Equal(100, loaded.LeftBoardFocusY);
     }
 
-    [Fact]
-    public void SettingsRoundTrip_PreservesGapConditionsStyle()
+    [Theory]
+    [InlineData(2, OverlayLayoutStyle.VerticalMatch)]
+    [InlineData(8, OverlayLayoutStyle.SixiangCards)]
+    public void RetiredLayoutsLoadAsCardsWithoutRetainingObsoleteOptions(int id, OverlayLayoutStyle expected)
     {
-        var loaded = V27SettingsJson.Deserialize(V27SettingsJson.Serialize(new V27Settings
-        {
-            OverlayStyle = OverlayLayoutStyle.GapConditions,
-            GapSelectedSeat = 3,
-            GapTargetMode = ReversalTargetMode.FirstPlace
-        }));
-
-        Assert.Equal(OverlayLayoutStyle.GapConditions, loaded.OverlayStyle);
-        Assert.Equal(3, loaded.GapSelectedSeat);
-        Assert.Equal(ReversalTargetMode.FirstPlace, loaded.GapTargetMode);
-        Assert.Equal(292, loaded.Version);
-    }
-
-    [Fact]
-    public void InvalidGapSelection_IsNormalized()
-    {
-        var loaded = V27SettingsJson.Deserialize("""
-        {"version":283,"gapSelectedSeat":99,"gapTargetMode":99}
-        """);
-
-        Assert.Equal(3, loaded.GapSelectedSeat);
-        Assert.Equal(ReversalTargetMode.PreviousRank, loaded.GapTargetMode);
+        var settings = V27SettingsJson.Deserialize($$$"""
+            {"version":292,"overlayStyle":{{{id}}},"gapTargetMode":1,"gapSelectedSeat":2,
+             "sixiangDeskSync":{"enabled":true},"players":[{"seat":0,"accountId":42,"totalPoints":12.5,
+             "avatarPath":"avatar.png","sixiangPortrait":{"path":"portrait.png"}}]}
+            """);
+        var json = V27SettingsJson.Serialize(settings);
+        Assert.DoesNotContain("sixiangDeskSync", json);
+        Assert.DoesNotContain("gapTargetMode", json);
+        Assert.DoesNotContain("gapSelectedSeat", json);
+        var loaded = V27SettingsJson.Deserialize(json);
+        Assert.Equal(expected, loaded.OverlayStyle);
+        Assert.Equal(42, loaded.Players[0].AccountId);
+        Assert.Equal(12.5m, loaded.Players[0].TotalPoints);
+        Assert.Equal("avatar.png", loaded.Players[0].AvatarPath);
+        Assert.Equal("portrait.png", loaded.Players[0].SixiangPortrait.Path);
     }
 }

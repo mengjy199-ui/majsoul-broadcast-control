@@ -14,12 +14,12 @@ public partial class MainWindow
         var projection = ObsOverlayProjection.Build(display, _settings, published, preview, _verticalCardPublication,
             _settingsStore.ResolveAsset, usesDeltas ? GetScoreDeltaLedger(count) : null,
             usesDeltas ? GetScoreDeltaPreviousPoints(display) : [],
-            UsesSixiangPortrait && count == 4 ? GetSixiangPrior(display) : [],
-            !UsesSixiangPortrait && count == 4 ? GetCachedReversalResults(display) : null);
+            IsSixiang && count == 4 ? GetSixiangPrior(display) : [],
+            !IsSixiang && count == 4 ? GetCachedPoints(display) : null);
         _obsServer.Update(projection.Published, projection.Preview, projection.Assets);
     }
 
-    private IReadOnlyDictionary<int, ReversalPlayerResult> GetCachedReversalResults(LiveDisplayState display)
+    private IReadOnlyDictionary<int, PlayerPoints> GetCachedPoints(LiveDisplayState display)
     {
         var key = string.Join('|', new[] { display.Honba.ToString(), display.RiichiSticks.ToString() }
             .Concat(display.Players.OrderBy(player => player.Seat)
@@ -28,8 +28,8 @@ public partial class MainWindow
             return _calculationCache;
 
         _calculationKey = key;
-        try { _calculationCache = ObsOverlayProjection.CalculateReversalResults(display); }
-        catch (ArgumentException) { _calculationCache = new Dictionary<int, ReversalPlayerResult>(); }
+        try { _calculationCache = FourPlayerPoints.Project(display); }
+        catch (ArgumentException) { _calculationCache = new Dictionary<int, PlayerPoints>(); }
         return _calculationCache;
     }
 

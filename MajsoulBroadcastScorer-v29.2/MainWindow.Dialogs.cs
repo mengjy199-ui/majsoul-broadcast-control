@@ -57,22 +57,6 @@ public partial class MainWindow
         LiveWorkspace.Visibility = Visibility.Visible;
     }
 
-    private void ToggleReversal_Click(object sender, RoutedEventArgs e) => UpdateReversalVisibility();
-
-    private void UpdateReversalVisibility()
-    {
-        var visible = ShowReversalOptions.IsChecked == true;
-        if (!visible)
-        {
-            if (OverlayStyleComboBox.SelectedItem == LegacyReversalItem)
-                OverlayStyleComboBox.SelectedValue = "选手卡";
-            else if (OverlayStyleComboBox.SelectedItem == SixiangReversalItem)
-                OverlayStyleComboBox.SelectedValue = SixiangStyleName;
-        }
-        LegacyReversalItem.Visibility = SixiangReversalItem.Visibility =
-            visible ? Visibility.Visible : Visibility.Collapsed;
-    }
-
     private void SetAuthenticationState(bool authenticated)
     {
         _isAuthenticated = authenticated;

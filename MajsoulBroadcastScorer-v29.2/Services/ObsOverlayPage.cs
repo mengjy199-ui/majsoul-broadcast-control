@@ -7,7 +7,7 @@ public static class ObsOverlayPage
     public static string Html { get; } = Read("overlay.html")
         .Replace("<!-- OVERLAY_STYLE -->", Read("overlay.css"), StringComparison.Ordinal)
         .Replace("<!-- OVERLAY_SCRIPT -->", string.Join("\n",
-            Read("overlay-runtime.js"), Read("overlay-reversal.js"), Read("overlay-layout.js"),
+            Read("overlay-runtime.js"), Read("overlay-layout.js"),
             Read("overlay-sixiang.js"), Read("overlay-refresh.js")), StringComparison.Ordinal);
 
     private static string Read(string name)

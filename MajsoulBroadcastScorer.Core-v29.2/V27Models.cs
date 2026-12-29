@@ -24,15 +24,14 @@ public enum AvatarFrameDisplayMode
 
 public enum OverlayLayoutStyle
 {
-    HorizontalPlayers,
-    VerticalAvatar,
-    GapConditions,
-    TeamMode,
-    VerticalMatch,
-    FrierenVerticalAvatar,
-    FrierenSanma,
-    SixiangCards,
-    SixiangReversal
+    // Persisted numeric IDs. Retired values must never be reassigned.
+    HorizontalPlayers = 0,
+    VerticalAvatar = 1,
+    TeamMode = 3,
+    VerticalMatch = 4,
+    FrierenVerticalAvatar = 5,
+    FrierenSanma = 6,
+    SixiangCards = 7
 }
 
 public enum SixiangNumber { GamePoints, TotalPoints, Score, GameDelta, TotalDelta, Hidden }
@@ -111,7 +110,6 @@ public sealed class V27Settings
     public SixiangNumber SixiangPrimary { get; set; } = SixiangNumber.GamePoints;
     public SixiangNumber SixiangSecondary { get; set; } = SixiangNumber.TotalPoints;
     public Dictionary<string, Dictionary<long, decimal>> SixiangPointAdjustments { get; set; } = new(StringComparer.Ordinal);
-    public SixiangDeskSyncSettings SixiangDeskSync { get; set; } = new();
     public bool? UseDeltaCards { get; set; }
     public string EventFrame { get; set; } = "";
     public int CardNames { get; set; }
@@ -145,8 +143,6 @@ public sealed class V27Settings
     public Dictionary<string, Dictionary<long, decimal>> FrierenFourPriorAdjustments { get; set; } = new(StringComparer.Ordinal);
     public string LastSettlementGameUuid { get; set; } = string.Empty;
     public HashSet<string> AppliedSettlementGameUuids { get; set; } = new(StringComparer.Ordinal);
-    public int GapSelectedSeat { get; set; }
-    public ReversalTargetMode GapTargetMode { get; set; } = ReversalTargetMode.PreviousRank;
     public bool ShowTotalPoints { get; set; } = true;
     public double ApiDisplayDelaySeconds { get; set; } = 1.5;
     public string LeftBoardPath { get; set; } = string.Empty;
@@ -180,12 +176,17 @@ public sealed class V27Settings
         if (SanmaNumber is not { } sanmaNumber || !Enum.IsDefined(sanmaNumber))
             SanmaNumber = SanmaShowCumulative ? SanmaNumberContent.Cumulative : SanmaNumberContent.CurrentScore;
         SanmaPlayerGap = Math.Clamp(SanmaPlayerGap, 0, 64);
+        OverlayStyle = (int)OverlayStyle switch
+        {
+            2 => CardStyle(4),
+            8 => OverlayLayoutStyle.SixiangCards,
+            _ => OverlayStyle
+        };
         SanmaPriorAdjustments ??= new(StringComparer.Ordinal);
         if (!Enum.IsDefined(SixiangPrimary) || SixiangPrimary == SixiangNumber.Hidden)
             SixiangPrimary = SixiangNumber.GamePoints;
         if (!Enum.IsDefined(SixiangSecondary)) SixiangSecondary = SixiangNumber.TotalPoints;
         SixiangPointAdjustments ??= new(StringComparer.Ordinal);
-        SixiangDeskSync = (SixiangDeskSync ?? new()).Normalize();
         FrierenFourPriorAdjustments ??= new(StringComparer.Ordinal);
         LastSettlementGameUuid = (LastSettlementGameUuid ?? string.Empty).Trim();
         AppliedSettlementGameUuids ??= new(StringComparer.Ordinal);
@@ -199,10 +200,7 @@ public sealed class V27Settings
             BottomLeftLayout.LockAspectRatio = false;
         LeftBoardFocusX = Math.Clamp(LeftBoardFocusX, 0, 100);
         LeftBoardFocusY = Math.Clamp(LeftBoardFocusY, 0, 100);
-        GapSelectedSeat = Math.Clamp(GapSelectedSeat, 0, 3);
         ApiDisplayDelaySeconds = Math.Clamp(ApiDisplayDelaySeconds, 0, 30);
-        if (!Enum.IsDefined(GapTargetMode))
-            GapTargetMode = ReversalTargetMode.PreviousRank;
         LogoLayout.Clamp(1920, 1080);
         BottomLeftLayout.Clamp(1920, 1080);
 

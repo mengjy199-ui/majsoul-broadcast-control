@@ -24,7 +24,9 @@ public sealed class FrierenStyleTests
     [Theory]
     [InlineData(0, OverlayLayoutStyle.HorizontalPlayers)]
     [InlineData(1, OverlayLayoutStyle.VerticalAvatar)]
-    [InlineData(2, OverlayLayoutStyle.GapConditions)]
+    [InlineData(5, OverlayLayoutStyle.FrierenVerticalAvatar)]
+    [InlineData(6, OverlayLayoutStyle.FrierenSanma)]
+    [InlineData(7, OverlayLayoutStyle.SixiangCards)]
     [InlineData(3, OverlayLayoutStyle.TeamMode)]
     [InlineData(4, OverlayLayoutStyle.VerticalMatch)]
     public void ExistingNumericSettingsKeepTheirLayout(int storedValue, OverlayLayoutStyle expected)

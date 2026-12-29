@@ -5,26 +5,26 @@ namespace MajsoulBroadcastScorer.Tests.V27;
 public sealed class OverlayStylePublicationTests
 {
     [Fact]
-    public void SelectingGapConditions_WaitsForConfirmationBeforePublishing()
+    public void SelectingVerticalMatch_WaitsForConfirmationBeforePublishing()
     {
         var publication = new OverlayStylePublication(OverlayLayoutStyle.VerticalAvatar);
 
-        var publishedImmediately = publication.Select(OverlayLayoutStyle.GapConditions);
+        var publishedImmediately = publication.Select(OverlayLayoutStyle.VerticalMatch);
 
         Assert.False(publishedImmediately);
         Assert.True(publication.HasPendingPublication);
-        Assert.Equal(OverlayLayoutStyle.GapConditions, publication.PreviewStyle);
+        Assert.Equal(OverlayLayoutStyle.VerticalMatch, publication.PreviewStyle);
         Assert.Equal(OverlayLayoutStyle.VerticalAvatar, publication.PublishedStyle);
 
         Assert.True(publication.Confirm());
         Assert.False(publication.HasPendingPublication);
-        Assert.Equal(OverlayLayoutStyle.GapConditions, publication.PublishedStyle);
+        Assert.Equal(OverlayLayoutStyle.VerticalMatch, publication.PublishedStyle);
     }
 
     [Fact]
     public void SelectingRegularStyle_PublishesImmediately()
     {
-        var publication = new OverlayStylePublication(OverlayLayoutStyle.GapConditions);
+        var publication = new OverlayStylePublication(OverlayLayoutStyle.VerticalMatch);
 
         var publishedImmediately = publication.Select(OverlayLayoutStyle.HorizontalPlayers);
 
@@ -49,10 +49,10 @@ public sealed class OverlayStylePublicationTests
     }
 
     [Fact]
-    public void LeavingPendingGapConditions_CancelsThePendingPublication()
+    public void LeavingPendingVerticalMatch_CancelsThePendingPublication()
     {
         var publication = new OverlayStylePublication(OverlayLayoutStyle.VerticalAvatar);
-        publication.Select(OverlayLayoutStyle.GapConditions);
+        publication.Select(OverlayLayoutStyle.VerticalMatch);
 
         publication.Select(OverlayLayoutStyle.VerticalAvatar);
 

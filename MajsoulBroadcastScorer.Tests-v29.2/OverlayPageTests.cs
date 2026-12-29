@@ -141,7 +141,7 @@ public sealed class OverlayPageTests
         Assert.Contains("function fitName", ObsOverlayPage.Html);
         Assert.Contains("size > 10", ObsOverlayPage.Html);
         Assert.Contains("fitName(nodes.name, player.nickname)", ObsOverlayPage.Html);
-        var legacyCss = ObsOverlayPage.Html.Split("    .rev-shell {")[0];
+        var legacyCss = ObsOverlayPage.Html.Split("    .number-current, .number-previous")[0];
         Assert.DoesNotContain("text-overflow: ellipsis", legacyCss);
     }
 
@@ -170,66 +170,12 @@ public sealed class OverlayPageTests
     }
 
     [Fact]
-    public void ReversalCardMatchesTheReferenceCanvasAndHidesOtherLayers()
+    public void CardPageIncludesItsOwnImageHelpers()
     {
-        var html = ObsOverlayPage.Html;
-        var css = html[html.IndexOf("    .rev-shell {", StringComparison.Ordinal)..html.IndexOf("    .number-current", StringComparison.Ordinal)];
-        Assert.Contains("left: 12px;", css);
-        Assert.Contains("top: 188px;", css);
-        Assert.Contains("width: 268px;", css);
-        Assert.Contains("height: 874px;", css);
-        Assert.Contains("height: 312px;", css);
-        Assert.Contains("calc(100% - 24px)", css);
-        Assert.Contains("clip-path: polygon", css);
-        Assert.Contains("mask-image: linear-gradient", css);
-        Assert.Contains(".rev-shell .opp-scrim", css);
-        Assert.Contains("#stage.sixiang-reversal #left-board", html);
-        Assert.Contains("#stage.sixiang-reversal #titles", html);
-        Assert.Contains("#stage.sixiang-reversal #players", html);
-        Assert.DoesNotContain("preview-toolbar", html);
-        Assert.DoesNotContain("preview-backdrop", html);
-    }
-
-    [Fact]
-    public void ReversalCardBindsOnlyTheSelectedPlayerAndConditionFields()
-    {
-        var html = ObsOverlayPage.Html;
-        var renderStart = html.IndexOf("function renderSixiangReversal", StringComparison.Ordinal);
-        var renderEnd = html.IndexOf("function place", renderStart, StringComparison.Ordinal);
-        var render = html[renderStart..renderEnd];
-        Assert.Contains("state.selectedReversal", render);
-        Assert.Contains("reversal.targetLabel", render);
-        Assert.Contains("reversal.tsumo", render);
-        Assert.Contains("reversal.opponentThresholds", render);
-        Assert.Contains("threshold.ronToTarget", render);
-        Assert.Contains("threshold.dropWarning", render);
-        Assert.Contains("applyReversalPortrait(row.image, opponent", render);
-        Assert.Contains("text === '-' || text === '—'", html);
-        Assert.DoesNotContain("reversal.rank", render);
-        Assert.DoesNotContain("projectedTotalPoints", render);
-        Assert.DoesNotContain("player.score", render);
-        Assert.DoesNotContain("gap-point-total", render);
-        Assert.DoesNotContain("gap-rank", render);
-        Assert.Contains("<section id=\"gap-panel\"></section>", html);
-        Assert.Contains("<section id=\"sixiang-reversal\">", html);
-    }
-
-    [Fact]
-    public void ReversalImagesReadOnlyTheSharedPortraitAndKeepTheirOwnCrop()
-    {
-        var html = ObsOverlayPage.Html;
-        var imageStart = html.IndexOf("function applyReversalPortrait", StringComparison.Ordinal);
-        var imageEnd = html.IndexOf("function setReversalCondition", imageStart, StringComparison.Ordinal);
-        var imageBinding = html[imageStart..imageEnd];
-        Assert.Contains("player?.sixiangPortrait", imageBinding);
-        Assert.Contains("portrait?.hasImage === true", imageBinding);
-        Assert.Contains("/asset/sixiang-portrait-", imageBinding);
-        Assert.Contains("portrait?.version", imageBinding);
-        Assert.DoesNotContain("hasAvatar", imageBinding);
-        Assert.DoesNotContain("/asset/avatar-", imageBinding);
-        Assert.DoesNotContain("transform", imageBinding);
-        Assert.DoesNotContain("posX", imageBinding);
-        Assert.DoesNotContain("posY", imageBinding);
+        Assert.Contains("function applyAsset(", ObsOverlayPage.Html);
+        Assert.Contains("function applyAvatarFrame(", ObsOverlayPage.Html);
+        Assert.DoesNotContain("gap-panel", ObsOverlayPage.Html);
+        Assert.DoesNotContain("sixiang-reversal", ObsOverlayPage.Html);
     }
 
     [Fact]

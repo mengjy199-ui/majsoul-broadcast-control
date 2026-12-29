@@ -12,7 +12,7 @@ internal static class ObsOverlayProjection
         LiveDisplayState display, V27Settings settings, OverlayLayoutStyle publishedStyle, OverlayLayoutStyle previewStyle,
         VerticalCardPublication verticalCards, Func<string?, string?> resolveAsset,
         ScoreDeltaLedger? ledger, IReadOnlyDictionary<long, decimal> previousPoints,
-        IReadOnlyDictionary<long, decimal> sixiangPrior, IReadOnlyDictionary<int, ReversalPlayerResult>? calculatedBySeat)
+        IReadOnlyDictionary<long, decimal> sixiangPrior, IReadOnlyDictionary<int, PlayerPoints>? calculatedBySeat)
     {
         var paths = new Dictionary<string, string?>
         {
@@ -30,7 +30,7 @@ internal static class ObsOverlayProjection
         var playerCount = display.Players.Count;
         var usesSixiangPortrait = SixiangPointBook.Supports(publishedStyle);
         var sixiangScores = publishedStyle == OverlayLayoutStyle.SixiangCards && playerCount == 4
-            ? ReversalConditionCalculator.CalculatePoints(display.Players.OrderBy(player => player.Seat)
+            ? FourPlayerPoints.CalculatePoints(display.Players.OrderBy(player => player.Seat)
                 .Select(player => display.Ended ? player.ApiScore ?? player.Score : player.Score).ToArray(),
                 display.Ended ? 0 : display.RiichiSticks)
             : null;
@@ -80,16 +80,6 @@ internal static class ObsOverlayProjection
             });
         }
 
-        IReadOnlyList<ObsReversalPlayerState> reversals = [];
-        ObsSelectedReversalState? ProjectReversal(OverlayLayoutStyle style) => style switch
-        {
-            OverlayLayoutStyle.GapConditions => ObsReversalProjection.Create(display, settings.GapSelectedSeat, settings.GapTargetMode),
-            OverlayLayoutStyle.SixiangReversal => ObsReversalProjection.Create(display, settings.GapSelectedSeat, settings.GapTargetMode, sixiangPrior),
-            _ => null
-        };
-
-        var publishedReversal = ProjectReversal(publishedStyle);
-
         ObsOverlayState CreateState(OverlayLayoutStyle style, bool preview) => new(
             style switch
             {
@@ -98,9 +88,7 @@ internal static class ObsOverlayProjection
                 OverlayLayoutStyle.FrierenSanma => "frierenSanma",
                 OverlayLayoutStyle.VerticalMatch => "verticalMatch",
                 OverlayLayoutStyle.TeamMode => "teamMode",
-                OverlayLayoutStyle.GapConditions => "gapConditions",
                 OverlayLayoutStyle.SixiangCards => "sixiangCards",
-                OverlayLayoutStyle.SixiangReversal => "sixiangReversal",
                 _ => "horizontalPlayers"
             },
             settings.Department,
@@ -115,12 +103,9 @@ internal static class ObsOverlayProjection
             settings.LeftBoardFocusY,
             Layout(settings.LogoLayout, paths["logo"]),
             Layout(settings.BottomLeftLayout, paths["bottom-left"]),
-            settings.GapSelectedSeat,
             style == OverlayLayoutStyle.SixiangCards
                 ? playerCount == 4 ? players : []
-                : DeltaPlayerCount(style) is 0 || DeltaPlayerCount(style) == playerCount ? players : [],
-            reversals,
-            style == publishedStyle ? publishedReversal : ProjectReversal(style))
+                : DeltaPlayerCount(style) is 0 || DeltaPlayerCount(style) == playerCount ? players : [])
         {
             SixiangPrimary = settings.SixiangPrimary.ToString(),
             SixiangSecondary = settings.SixiangSecondary.ToString(),
@@ -162,19 +147,6 @@ internal static class ObsOverlayProjection
         var path = resolveAsset(portrait.Path);
         paths[ObsOverlayServer.SixiangPortraitAssetKey(player.Seat)] = path;
         return new(path is not null, VersionOf(path), portrait.Scale, portrait.PosX, portrait.PosY);
-    }
-
-    internal static IReadOnlyDictionary<int, ReversalPlayerResult> CalculateReversalResults(LiveDisplayState display)
-    {
-        var inputs = display.Players.OrderBy(player => player.Seat)
-            .Select(player => new ReversalPlayerInput(
-                player.Seat,
-                player.Wind,
-                player.Score,
-                player.TotalPoints))
-            .ToArray();
-        return ReversalConditionCalculator.Calculate(inputs, display.Honba, display.RiichiSticks)
-            .ToDictionary(item => item.Seat);
     }
 
     private static ObsAssetLayout Layout(AssetLayout layout, string? path) =>

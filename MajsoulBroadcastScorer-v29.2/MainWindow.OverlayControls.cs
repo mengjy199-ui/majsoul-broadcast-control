@@ -141,21 +141,6 @@ public partial class MainWindow
         SaveRefresh();
     }
 
-    private void GapSettings_Changed(object sender, SelectionChangedEventArgs e)
-    {
-        if (_updatingUi)
-            return;
-        if (GapPlayerComboBox.SelectedValue is int seat)
-            _settings.GapSelectedSeat = seat;
-        _settings.GapTargetMode = (GapTargetComboBox.SelectedValue as string) switch
-        {
-            "逆转前二" => ReversalTargetMode.TopTwo,
-            "逆转一位" => ReversalTargetMode.FirstPlace,
-            _ => ReversalTargetMode.PreviousRank
-        };
-        SaveRefresh();
-    }
-
     private void ShowTotal_Changed(object sender, RoutedEventArgs e)
     {
         if (_updatingUi) return;

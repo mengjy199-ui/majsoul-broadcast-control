@@ -43,8 +43,8 @@ public partial class MainWindow : Window
     private DateTimeOffset? _lastApiReceivedAt;
     private DateTimeOffset? _lastPublishedAt;
     private string? _calculationKey;
-    private IReadOnlyDictionary<int, ReversalPlayerResult> _calculationCache =
-        new Dictionary<int, ReversalPlayerResult>();
+    private IReadOnlyDictionary<int, PlayerPoints> _calculationCache =
+        new Dictionary<int, PlayerPoints>();
     private bool _updatingUi;
     private bool _controlAvailable;
     private bool _controlProbeStarted;
@@ -108,15 +108,10 @@ public partial class MainWindow : Window
         ContestIdTextBox.Text = _settings.ContestId;
         BackendStatusText.Text = "观战后台：" + _backendManager.Status;
         ApiDelayTextBox.Text = _settings.ApiDisplayDelaySeconds.ToString("0.##", CultureInfo.CurrentCulture);
-        ShowReversalOptions.IsChecked = _settings.OverlayStyle is OverlayLayoutStyle.GapConditions or OverlayLayoutStyle.SixiangReversal;
-        UpdateReversalVisibility();
-        UpdateDeskSyncWindow();
         SetAuthenticationState(false);
         OverlayStyleComboBox.SelectedValue = _settings.OverlayStyle switch
         {
-            OverlayLayoutStyle.GapConditions => "逆转分析",
             OverlayLayoutStyle.SixiangCards => SixiangStyleName,
-            OverlayLayoutStyle.SixiangReversal => SixiangReversalStyleName,
             _ => "选手卡"
         };
         InitializeSixiangControls();
@@ -127,12 +122,6 @@ public partial class MainWindow : Window
         AvatarScale.Value = _settings.AvatarScale;
         AvatarOffsetX.Value = _settings.AvatarOffsetX;
         AvatarOffsetY.Value = _settings.AvatarOffsetY;
-        GapTargetComboBox.SelectedValue = _settings.GapTargetMode switch
-        {
-            ReversalTargetMode.TopTwo => "逆转前二",
-            ReversalTargetMode.FirstPlace => "逆转一位",
-            _ => "逆转上一位"
-        };
         ShowTotalCheckBox.IsChecked = _settings.ShowTotalPoints;
 
         VerticalNameComboBox.SelectedValue = _verticalCardPublication.Preview.Name == VerticalNameContent.TeamName ? "所属队伍" : "选手姓名";
@@ -147,14 +136,11 @@ public partial class MainWindow : Window
 
     private void RefreshAll()
     {
-        if (IsRehearsing) return;
         _reducer.UpdateSettings(_settings);
         var display = _reducer.Current;
         var style = OverlayStyleComboBox.SelectedValue switch
         {
-            "逆转分析" => OverlayLayoutStyle.GapConditions,
             SixiangStyleName => OverlayLayoutStyle.SixiangCards,
-            SixiangReversalStyleName => OverlayLayoutStyle.SixiangReversal,
             _ => _settings.CardStyle(display.Players.Count)
         };
         _stylePublication.Select(style);
@@ -165,7 +151,6 @@ public partial class MainWindow : Window
         _updatingUi = false;
         UpdateFrameControls(display);
         UpdateStatusOnly(display);
-        UpdateGapPlayerOptions(display);
         UpdatePlayerEditors(display);
         UpdateAssetLabels();
         UpdateStyleControls();
@@ -206,40 +191,9 @@ public partial class MainWindow : Window
     {
         var previewStyle = _stylePublication.PreviewStyle;
         VerticalMatchSettingsGroup.Visibility = previewStyle == OverlayLayoutStyle.VerticalMatch ? Visibility.Visible : Visibility.Collapsed;
-        GapSettingsGroup.Visibility = previewStyle is OverlayLayoutStyle.GapConditions or OverlayLayoutStyle.SixiangReversal
-            ? Visibility.Visible
-            : Visibility.Collapsed;
         EventCopyGroup.Visibility = Visibility.Collapsed;
         LiveAssetsGroup.Visibility = Visibility.Collapsed;
-        OverlayStyleStatusText.Text = previewStyle switch
-        {
-            OverlayLayoutStyle.GapConditions => "逆转分析 · 四人对局",
-            OverlayLayoutStyle.SixiangReversal => "四象战·逆转分析 · 四人对局",
-            _ => $"选手卡 · {_reducer.Current.Players.Count} 人"
-        };
-    }
-
-
-
-    private void UpdateGapPlayerOptions(LiveDisplayState display)
-    {
-        var expected = display.Players.OrderBy(player => player.Seat)
-            .Select(player => (player.Seat, Text: $"{player.Nickname}（位置 {player.Seat + 1}）"))
-            .ToArray();
-        var current = GapPlayerComboBox.Items.OfType<ComboBoxItem>()
-            .Select(item => (Seat: item.Tag is int seat ? seat : -1, Text: item.Content?.ToString() ?? string.Empty))
-            .ToArray();
-        _updatingUi = true;
-        if (!current.SequenceEqual(expected))
-        {
-            GapPlayerComboBox.Items.Clear();
-            foreach (var player in expected)
-            {
-                GapPlayerComboBox.Items.Add(new ComboBoxItem { Content = player.Text, Tag = player.Seat });
-            }
-        }
-        GapPlayerComboBox.SelectedValue = _settings.GapSelectedSeat;
-        _updatingUi = false;
+        OverlayStyleStatusText.Text = $"选手卡 · {_reducer.Current.Players.Count} 人";
     }
 
     private async void SaveRefresh() => await SaveRefreshAsync();
