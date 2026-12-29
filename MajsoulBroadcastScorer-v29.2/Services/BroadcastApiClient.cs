@@ -207,6 +207,12 @@ public sealed class BroadcastApiClient : IDisposable
         }
     }
 
+    // Delayed observation is acknowledged only after the spectator feed is available.
+    internal static TimeSpan ControlTimeout(string command, object? data) =>
+        command == "observe.start" && data is ObservationRequest { Mode: "delayed" }
+            ? TimeSpan.FromMinutes(6)
+            : TimeSpan.FromSeconds(30);
+
     public async Task<ControlReply> SendControlAsync(
         string command,
         object? data = null,
@@ -225,7 +231,7 @@ public sealed class BroadcastApiClient : IDisposable
             throw new InvalidOperationException("无法创建控制请求。");
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, _lifetimeToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        timeout.CancelAfter(ControlTimeout(command, data));
         try
         {
             await SendAsync(socket, new
@@ -301,5 +307,9 @@ public sealed class BroadcastApiClient : IDisposable
         _lifetime.Dispose();
     }
 }
+
+public sealed record ObservationRequest(
+    [property: System.Text.Json.Serialization.JsonPropertyName("gameUuid")] string GameUuid,
+    [property: System.Text.Json.Serialization.JsonPropertyName("mode")] string Mode);
 
 public sealed record ControlReply(bool Ok, JsonElement? Data, string? Error);

@@ -2,23 +2,42 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:wv2="clr-namespace:Microsoft.Web.WebView2.Wpf;assembly=Microsoft.Web.WebView2.Wpf"
-        Title="雀魂直播控制中心 0.292 · 调优4测试版" Width="1360" Height="860"
+        Title="雀魂直播控制中心 0.292 · 单窗测试版" Width="1360" Height="860"
         MinWidth="1100" MinHeight="720" Background="{StaticResource AppBackgroundBrush}" Foreground="{StaticResource AppTextBrush}"
         FontFamily="{StaticResource UiFont}" FontSize="13" UseLayoutRounding="True" SnapsToDevicePixels="True">
   <Window.Resources>
-    <Style x:Key="EntryButtonStyle" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-      <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-      <Setter Property="Padding" Value="18,13"/>
-      <Setter Property="Background" Value="{StaticResource AppSurfaceBrush}"/>
-      <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}"/>
-      <Setter Property="MinHeight" Value="76"/>
+    <DataTemplate x:Key="SixiangNumberLabel">
+      <TextBlock Text="{Binding Value}" TextTrimming="CharacterEllipsis"/>
+    </DataTemplate>
+    <BooleanToVisibilityConverter x:Key="VisibleWhen"/>
+    <Style x:Key="WorkspaceTab" TargetType="RadioButton">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FontSize" Value="15"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Tab" Background="Transparent" BorderThickness="0,0,0,3" Padding="20,10">
+              <ContentPresenter HorizontalAlignment="Center" RecognizesAccessKey="True"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tab" Property="Background" Value="#1D2936"/></Trigger>
+              <Trigger Property="IsChecked" Value="True">
+                <Setter TargetName="Tab" Property="Background" Value="#19332F"/>
+                <Setter TargetName="Tab" Property="BorderBrush" Value="{StaticResource AppAccentBrush}"/>
+                <Setter Property="Foreground" Value="#9EE3CF"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
     </Style>
     <Style x:Key="PlayerCardStyle" TargetType="Border">
       <Setter Property="Background" Value="{StaticResource AppSurfaceBrush}"/>
       <Setter Property="BorderBrush" Value="{StaticResource AppBorderBrush}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="10"/>
-      <Setter Property="Padding" Value="18"/>
+      <Setter Property="Padding" Value="10"/>
       <Setter Property="Margin" Value="6,0"/>
       <Style.Triggers><Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="#69CFB2"/></Trigger></Style.Triggers>
     </Style>
@@ -93,7 +112,6 @@
         </Grid>
         <TextBlock Margin="3,12,3,8" Foreground="#AAB3C0" TextWrapping="Wrap"
                    Text="修改资料及此前累计后，点击“确认修改”一起保存并播出。座位风与立直红框选项即时生效。"/>
-        <Button Content="确认修改" Style="{StaticResource ConfirmChangesButtonStyle}" Click="ConfirmChanges_Click" HorizontalAlignment="Right"/>
       </StackPanel>
     </DataTemplate>
   </Window.Resources>
@@ -117,8 +135,8 @@
                  FontFamily="Consolas" FontSize="13" Foreground="{StaticResource AppMutedTextBrush}" MinHeight="0"
                  HorizontalAlignment="Right" VerticalAlignment="Center" Padding="4,0" Margin="0"
                  AutomationProperties.Name="OBS 浏览器源网址" ToolTip="选中后可复制到 OBS 浏览器源"/>
-        <Button Grid.Column="2" Margin="14,0,0,0" Content="赛前彩排" Click="OpenRehearsal_Click"
-                ToolTip="在实时预览和 OBS 浏览器源演练模拟对局"/>
+        <TextBlock x:Name="DeskEnabledHint" Grid.Column="2" Text="导播台同步已启用" Visibility="Collapsed"
+                   Foreground="#E4C386" VerticalAlignment="Center" Margin="14,0,0,0" ToolTip="可在「选手与样式」下方的「更多工具」中关闭"/>
         <Border x:Name="RehearsalBanner" Grid.Row="1" Grid.ColumnSpan="3" Margin="0,12,0,0" Padding="10,7"
                 CornerRadius="6" Background="#503715" Visibility="Collapsed">
           <TextBlock Text="彩排模式中 · 模拟数据不会写入正式战报与账本" Foreground="#FFE6AF"
@@ -127,354 +145,362 @@
       </Grid>
     </Border>
 
-    <UniformGrid x:Name="LiveShortcuts" Grid.Row="1" Columns="4" Margin="-6,0,-6,22">
-      <Button Style="{StaticResource EntryButtonStyle}" Click="OpenObservationControl_Click" Margin="6,0" AutomationProperties.Name="观战登录">
-        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <StackPanel><TextBlock Text="观战登录" FontSize="15" FontWeight="SemiBold"/><TextBlock Text="账号与大会对局" FontSize="12" Foreground="{StaticResource AppMutedTextBrush}" Margin="0,5,0,0"/></StackPanel>
-          <TextBlock Grid.Column="1" Text="›" FontSize="24" Foreground="#7D9B9F" VerticalAlignment="Center" Margin="10,0,0,0"/>
-        </Grid>
-      </Button>
-      <Button Style="{StaticResource EntryButtonStyle}" Click="OpenObservationMode_Click" Margin="6,0" AutomationProperties.Name="延迟/实时观战">
-        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <StackPanel><TextBlock Text="延迟/实时观战" FontSize="15" FontWeight="SemiBold"/><TextBlock Text="观战方式与画面延迟" FontSize="12" Foreground="{StaticResource AppMutedTextBrush}" Margin="0,5,0,0"/></StackPanel>
-          <TextBlock Grid.Column="1" Text="›" FontSize="24" Foreground="#7D9B9F" VerticalAlignment="Center" Margin="10,0,0,0"/>
-        </Grid>
-      </Button>
-      <Button Style="{StaticResource EntryButtonStyle}" Click="OpenReports_Click" Margin="6,0" AutomationProperties.Name="对局记录">
-        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <StackPanel><TextBlock Text="对局记录" FontSize="15" FontWeight="SemiBold"/><TextBlock Text="逐局详情与报告文件" FontSize="12" Foreground="{StaticResource AppMutedTextBrush}" Margin="0,5,0,0"/></StackPanel>
-          <TextBlock Grid.Column="1" Text="›" FontSize="24" Foreground="#7D9B9F" VerticalAlignment="Center" Margin="10,0,0,0"/>
-        </Grid>
-      </Button>
-      <Button Style="{StaticResource EntryButtonStyle}" Click="OpenPreview_Click" Margin="6,0" AutomationProperties.Name="实时预览">
-        <Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <StackPanel><TextBlock Text="实时预览" FontSize="15" FontWeight="SemiBold"/><TextBlock Text="定位悬浮预览窗口" FontSize="12" Foreground="{StaticResource AppMutedTextBrush}" Margin="0,5,0,0"/></StackPanel>
-          <TextBlock Grid.Column="1" Text="›" FontSize="24" Foreground="#7D9B9F" VerticalAlignment="Center" Margin="10,0,0,0"/>
-        </Grid>
-      </Button>
-    </UniformGrid>
+    <StackPanel x:Name="LiveShortcuts" Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,16">
+      <RadioButton x:Name="ObserveTab" Style="{StaticResource WorkspaceTab}" Content="观战登录与选局" IsChecked="True" Click="WorkspaceTab_Click"/>
+      <RadioButton x:Name="PlayersTab" Style="{StaticResource WorkspaceTab}" Content="选手与样式" Click="WorkspaceTab_Click"/>
+      <RadioButton x:Name="ReportsTab" Style="{StaticResource WorkspaceTab}" Content="对局记录" Click="WorkspaceTab_Click"/>
+    </StackPanel>
 
-    <ScrollViewer x:Name="LiveWorkspace" Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,2,0">
-      <StackPanel>
-        <Border Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="18,14" Margin="0,0,0,14">
-          <Grid>
-            <Grid.ColumnDefinitions><ColumnDefinition Width="92"/><ColumnDefinition Width="270"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-            <TextBlock Text="OBS 样式" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
-            <ComboBox x:Name="OverlayStyleComboBox" Grid.Column="1" SelectedValuePath="Content" SelectionChanged="OverlayStyle_Changed" AutomationProperties.Name="OBS 样式">
-              <ComboBoxItem Content="选手卡"/><ComboBoxItem Content="逆转分析"/><ComboBoxItem Content="四象战·纯选手框"/><ComboBoxItem Content="四象战·逆转分析"/>
-            </ComboBox>
-            <TextBlock x:Name="OverlayStyleStatusText" Grid.Column="2" Margin="20,0,0,0" FontSize="12" Foreground="{StaticResource AppMutedTextBrush}" VerticalAlignment="Center" TextWrapping="Wrap"/>
-            <Button Grid.Column="3" Margin="8,0,0,0" Content="导播台同步" Click="OpenDeskSync_Click"/>
-          </Grid>
-        </Border>
-
-        <WrapPanel x:Name="SixiangControls" Margin="0,0,0,14" Visibility="Collapsed">
-          <TextBlock Text="主数值" VerticalAlignment="Center" Margin="0,0,8,0"/>
-          <ComboBox x:Name="SixiangPrimaryBox" Width="150" DisplayMemberPath="Value" SelectedValuePath="Key"
-                    SelectionChanged="SixiangNumbers_Changed" AutomationProperties.Name="四象战主数值"/>
-          <TextBlock Text="副数值" VerticalAlignment="Center" Margin="16,0,8,0"/>
-          <ComboBox x:Name="SixiangSecondaryBox" Width="160" DisplayMemberPath="Value" SelectedValuePath="Key"
-                    SelectionChanged="SixiangNumbers_Changed" AutomationProperties.Name="四象战副数值"/>
-        </WrapPanel>
-        <StackPanel x:Name="EventFrameControls">
-          <WrapPanel><Image Name="FrameThumbnail" Width="48" Height="48"/><Button Content="更换赛事头像框" Click="EventFrame_Click"/><TextBlock Name="FrameExceptions" VerticalAlignment="Center"/><Button Name="FollowFrameButton" Content="全员使用赛事框" Click="FollowFrame_Click"/></WrapPanel>
-          <Expander Header="排版与计分设置" Margin="4,8"><StackPanel>
-            <WrapPanel><TextBlock Text="计分规则" VerticalAlignment="Center"/>
-              <ComboBox Name="CardRule" SelectionChanged="CardOptions_Changed"><ComboBoxItem Content="得失分"/><ComboBoxItem Content="精算点"/></ComboBox>
-              <TextBlock Text="名称" VerticalAlignment="Center"/>
-              <ComboBox Name="CardNames" SelectionChanged="CardOptions_Changed"><ComboBoxItem Content="选手姓名"/><ComboBoxItem Content="队伍名称"/><ComboBoxItem Content="姓名＋头像下方队名"/></ComboBox>
-              <Button Content="薄荷框" Tag="mint" Click="EventFrame_Click"/><Button Content="芙莉莲框" Tag="frieren" Click="EventFrame_Click"/></WrapPanel>
-            <UniformGrid Columns="2">
-              <TextBlock Text="队名字号"/><Slider Name="TeamFont" Minimum="12" Maximum="32" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="CardLayout_Changed" PreviewMouseLeftButtonUp="SanmaGap_Commit" LostKeyboardFocus="SanmaGap_Commit" KeyUp="SanmaGap_Commit"/>
-              <TextBlock Text="头像大小（%）"/><Slider Name="AvatarScale" Minimum="50" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="CardLayout_Changed" PreviewMouseLeftButtonUp="SanmaGap_Commit" LostKeyboardFocus="SanmaGap_Commit" KeyUp="SanmaGap_Commit"/>
-              <TextBlock Text="头像水平偏移（%）"/><Slider Name="AvatarOffsetX" Minimum="-25" Maximum="25" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="CardLayout_Changed" PreviewMouseLeftButtonUp="SanmaGap_Commit" LostKeyboardFocus="SanmaGap_Commit" KeyUp="SanmaGap_Commit"/>
-              <TextBlock Text="头像垂直偏移（%）"/><Slider Name="AvatarOffsetY" Minimum="-25" Maximum="25" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="CardLayout_Changed" PreviewMouseLeftButtonUp="SanmaGap_Commit" LostKeyboardFocus="SanmaGap_Commit" KeyUp="SanmaGap_Commit"/>
-              <TextBlock Text="选手间距"/><Slider Name="CardGap" Minimum="0" Maximum="64" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="CardLayout_Changed" PreviewMouseLeftButtonUp="SanmaGap_Commit" LostKeyboardFocus="SanmaGap_Commit" KeyUp="SanmaGap_Commit"/>
-            </UniformGrid></StackPanel></Expander>
-        </StackPanel>
-        <Border x:Name="ScoreDeltaDisplayControls" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}"
-                BorderThickness="1" CornerRadius="10" Padding="18,12" Margin="0,0,0,14" Visibility="Collapsed">
-          <StackPanel>
-            <WrapPanel VerticalAlignment="Center">
-              <Button x:Name="CurrentScoreButton" Content="当前分数" Click="ScoreDeltaDisplay_Click"/>
-              <Button x:Name="SanmaThisGameButton" Content="本半庄得失分" Click="ScoreDeltaDisplay_Click" Margin="8,3,3,3"/>
-              <Button x:Name="CumulativeScoreDeltaButton" Content="累计得失分" Click="ScoreDeltaDisplay_Click" Margin="8,3,12,3"/>
-              <TextBlock x:Name="ScoreDeltaStatusText" VerticalAlignment="Center" Foreground="{StaticResource AppMutedTextBrush}"/>
+    <Grid Grid.Row="2" Grid.RowSpan="2">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="7*" MinWidth="720"/><ColumnDefinition Width="3*"/></Grid.ColumnDefinitions>
+      <Grid x:Name="WorkspacePages">
+        <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <ScrollViewer Grid.RowSpan="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                      Visibility="{Binding IsChecked, ElementName=ObserveTab, Converter={StaticResource VisibleWhen}}">
+          <StackPanel x:Name="ObservationControlContent">
+            <GroupBox Header="账号登录" Padding="18" Margin="0,0,0,16">
+              <StackPanel>
+                <TextBlock x:Name="BackendStatusText" FontSize="12" Foreground="{StaticResource AppMutedTextBrush}" Text="观战后台：正在启动" TextWrapping="Wrap"/>
+                <TextBlock x:Name="AccountStatusText" Margin="0,5,0,18" FontWeight="SemiBold" Text="雀魂账号：未登录" TextWrapping="Wrap"/>
+                <Grid x:Name="CredentialsPanel">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                  <StackPanel><TextBlock Text="账号" Margin="0,0,0,7" Foreground="{StaticResource AppMutedTextBrush}"/><TextBox x:Name="AccountNameTextBox" AutomationProperties.Name="雀魂账号"/></StackPanel>
+                  <StackPanel Grid.Column="2"><TextBlock Text="密码" Margin="0,0,0,7" Foreground="{StaticResource AppMutedTextBrush}"/><PasswordBox x:Name="PasswordInput" AutomationProperties.Name="雀魂密码"/></StackPanel>
+                </Grid>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
+                  <Button x:Name="LogoutButton" Content="退出登录" Click="Logout_Click" Margin="0,0,10,0"/>
+                  <Button x:Name="LoginButton" Content="登录" Click="Login_Click" Padding="28,8" Background="#2B544D" BorderBrush="#69CFB2"/>
+                </StackPanel>
+              </StackPanel>
+            </GroupBox>
+            <GroupBox Header="大会对局" Padding="18">
+              <StackPanel>
+                <TextBlock x:Name="LoginRequiredText" Text="先完成登录，即可输入大会 ID 获取对局。" Foreground="#E4C386" Margin="0,0,0,14" TextWrapping="Wrap"/>
+                <StackPanel x:Name="ContestAccessPanel" IsEnabled="False">
+                  <Grid>
+                    <Grid.ColumnDefinitions><ColumnDefinition Width="76"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                    <TextBlock Text="大会 ID" VerticalAlignment="Center"/>
+                    <TextBox x:Name="ContestIdTextBox" Grid.Column="1" AutomationProperties.Name="大会 ID"/>
+                    <Button x:Name="FetchGamesButton" Grid.Column="2" Content="获取对局" Click="FetchGames_Click" Margin="12,0,0,0"/>
+                  </Grid>
+                  <Grid Margin="0,14,0,14">
+                    <ListBox x:Name="ContestGamesList" Height="138" DisplayMemberPath="Label" SelectionChanged="ContestGameSelection_Changed" AutomationProperties.Name="大会对局列表"/>
+                    <TextBlock Text="获取大会对局后，在这里选择要观战的场次" TextWrapping="Wrap" Margin="24" Foreground="{StaticResource AppMutedTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                      <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Items.Count, ElementName=ContestGamesList}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
+                    </TextBlock>
+                  </Grid>
+                  <WrapPanel VerticalAlignment="Center">
+                    <ComboBox x:Name="ObserveModeComboBox" SelectedIndex="0" Width="180" Margin="0,0,12,0" AutomationProperties.Name="观战方式">
+                      <ComboBoxItem Content="延迟观战" Tag="delayed"/><ComboBoxItem Content="实时观战" Tag="realtime"/>
+                    </ComboBox>
+                    <Button x:Name="StartObserveButton" Content="开始观战" Click="StartObserve_Click" Background="#2B544D" BorderBrush="#69CFB2"/>
+                    <Button x:Name="StopObserveButton" Content="停止观战" Click="StopObserve_Click" Margin="10,0,0,0"/>
+                  </WrapPanel>
+                </StackPanel>
+              </StackPanel>
+            </GroupBox>
+            <Expander Header="OBS 额外延迟" Margin="2,16,2,0">
+              <StackPanel Margin="8">
+                <TextBlock Text="OBS 额外播出延迟（0～30 秒）" FontWeight="SemiBold" Margin="0,6,0,10"/>
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                  <TextBox x:Name="ApiDelayTextBox" TextChanged="ApiDelayText_Changed" FontSize="18" FontFamily="{StaticResource NumericFont}" AutomationProperties.Name="播出延迟秒数"/>
+                  <Button x:Name="ApplyApiDelayButton" Grid.Column="1" Content="延迟已应用" Margin="8,3,3,3" Click="ApplyApiDelay_Click" IsEnabled="False"/>
+                </Grid>
+                <TextBlock Text="仅用于对齐画面与解说。大会的观战延迟由雀魂提供，无需在这里填 300 秒。" Foreground="#AAB3C0" TextWrapping="Wrap" Margin="0,8,0,0"/>
+              </StackPanel>
+            </Expander>
+          </StackPanel>
+        </ScrollViewer>
+        <ScrollViewer Grid.RowSpan="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                      Visibility="{Binding IsChecked, ElementName=ReportsTab, Converter={StaticResource VisibleWhen}}">
+          <StackPanel x:Name="ReportsContent">
+            <TextBlock x:Name="ReportStatusText" Foreground="#AAB3C0" TextWrapping="Wrap" Text="等待新对局；报告保存在程序目录的 reports 文件夹。"/>
+            <WrapPanel Margin="0,12,0,16">
+              <Button Content="保存当前报告" Click="SaveCurrentReport_Click"/>
+              <Button Content="打开报告目录" Click="OpenReportsFolder_Click" Margin="8,3,3,3"/>
             </WrapPanel>
-
+            <Grid Height="340" Margin="0,0,0,14">
+            <ListBox x:Name="RoundRecordsList" Margin="0" HorizontalContentAlignment="Stretch">
+              <ListBox.ItemTemplate>
+                <DataTemplate>
+                  <Border BorderBrush="#344457" BorderThickness="0,0,0,1" Padding="4,12">
+                    <StackPanel>
+                      <TextBlock Text="{Binding Header}" Foreground="#9EE3CF" FontWeight="SemiBold" FontSize="16"/>
+                      <TextBlock Text="{Binding ResultText}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                      <TextBlock Text="{Binding HandText}" LineHeight="22" TextWrapping="Wrap" Foreground="#CBD3DF" Margin="0,5,0,0"/>
+                      <TextBlock Text="{Binding FanText}" LineHeight="22" TextWrapping="Wrap" Foreground="#CBD3DF" Margin="0,5,0,0"/>
+                      <TextBlock Text="{Binding ScoreText}" TextWrapping="Wrap" Foreground="#AAB3C0" Margin="0,5,0,0"/>
+                    </StackPanel>
+                  </Border>
+                </DataTemplate>
+              </ListBox.ItemTemplate>
+            </ListBox>
+              <StackPanel x:Name="RoundRecordsEmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
+                <TextBlock Text="暂无逐局记录" FontSize="17" FontWeight="SemiBold" Foreground="#CBD3DF" HorizontalAlignment="Center"/>
+                <TextBlock Text="开始观战后，和牌与流局明细会自动显示在这里。" Foreground="#AAB3C0" TextWrapping="Wrap" Margin="0,9,0,0"/>
+              </StackPanel>
+            </Grid>
+            <TextBlock Text="从开始观战时记录逐局结算。未接收到的详情显示“未提供”，不会根据分数变化猜测。"
+                       TextWrapping="Wrap" Foreground="#AAB3C0" Margin="3,0,3,12"/>
+            <Button x:Name="StageProjectedTotalsButton" Content="等待半庄结束" Click="StageProjectedTotals_Click" HorizontalAlignment="Left" IsEnabled="False"/>
+            <TextBlock x:Name="CumulativeSettlementHintText" Margin="3,8,3,0" Foreground="#AAB3C0" TextWrapping="Wrap"
+                       Text="同一半庄只计算一次；累计分、手工名字、头像和头像框会按雀魂账号跟随选手。"/>
           </StackPanel>
+
+        </ScrollViewer>
+        <Grid Visibility="{Binding IsChecked, ElementName=PlayersTab, Converter={StaticResource VisibleWhen}}">
+          <ScrollViewer x:Name="LiveWorkspace" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" Padding="0,0,2,0">
+            <StackPanel>
+              <Border Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}" BorderThickness="1" CornerRadius="10" Padding="18,14" Margin="0,0,0,14">
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="92"/><ColumnDefinition Width="270"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                  <TextBlock Text="OBS 样式" FontSize="14" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                  <ComboBox x:Name="OverlayStyleComboBox" Grid.Column="1" SelectedValuePath="Content" SelectionChanged="OverlayStyle_Changed" AutomationProperties.Name="OBS 样式">
+                    <ComboBoxItem Content="选手卡"/><ComboBoxItem x:Name="LegacyReversalItem" Content="逆转分析" Visibility="Collapsed"/><ComboBoxItem Content="四象战·纯选手框"/><ComboBoxItem x:Name="SixiangReversalItem" Content="四象战·逆转分析" Visibility="Collapsed"/>
+                  </ComboBox>
+                  <TextBlock x:Name="OverlayStyleStatusText" Grid.Column="2" Margin="20,0,0,0" FontSize="12" Foreground="{StaticResource AppMutedTextBrush}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                </Grid>
+              </Border>
+
+              <WrapPanel x:Name="SixiangControls" Margin="0,0,0,14" Visibility="Collapsed">
+                <TextBlock Text="主数值" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                <ComboBox x:Name="SixiangPrimaryBox" Width="150" ItemTemplate="{StaticResource SixiangNumberLabel}" SelectedValuePath="Key"
+                          SelectionChanged="SixiangNumbers_Changed" AutomationProperties.Name="四象战主数值"/>
+                <TextBlock Text="副数值" VerticalAlignment="Center" Margin="16,0,8,0"/>
+                <ComboBox x:Name="SixiangSecondaryBox" Width="160" ItemTemplate="{StaticResource SixiangNumberLabel}" SelectedValuePath="Key"
+                          SelectionChanged="SixiangNumbers_Changed" AutomationProperties.Name="四象战副数值"/>
+              </WrapPanel>
+              <Border x:Name="ScoreDeltaDisplayControls" Background="{StaticResource AppSurfaceBrush}" BorderBrush="{StaticResource AppBorderBrush}"
+                      BorderThickness="1" CornerRadius="10" Padding="18,12" Margin="0,0,0,14" Visibility="Collapsed">
+                <StackPanel>
+                  <WrapPanel VerticalAlignment="Center">
+                    <Button x:Name="CurrentScoreButton" Content="当前分数" Click="ScoreDeltaDisplay_Click"/>
+                    <Button x:Name="SanmaThisGameButton" Content="本半庄得失分" Click="ScoreDeltaDisplay_Click" Margin="8,3,3,3"/>
+                    <Button x:Name="CumulativeScoreDeltaButton" Content="累计得失分" Click="ScoreDeltaDisplay_Click" Margin="8,3,12,3"/>
+                    <TextBlock x:Name="ScoreDeltaStatusText" VerticalAlignment="Center" Foreground="{StaticResource AppMutedTextBrush}"/>
+                  </WrapPanel>
+
+                </StackPanel>
+              </Border>
+
+              <StackPanel x:Name="VerticalMatchSettingsGroup" Orientation="Horizontal" Margin="2,0,0,10">
+                  <TextBlock Visibility="Collapsed" Text="名称内容" VerticalAlignment="Center"/>
+                  <ComboBox x:Name="VerticalNameComboBox" Visibility="Collapsed" Grid.Column="1" SelectedValuePath="Content" SelectionChanged="VerticalContent_Changed">
+                    <ComboBoxItem Content="所属队伍"/><ComboBoxItem Content="选手姓名"/>
+                  </ComboBox>
+                  <TextBlock Text="显示数值" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                  <ComboBox x:Name="VerticalNumberComboBox" Width="230" SelectedValuePath="Content" SelectionChanged="VerticalContent_Changed">
+                    <ComboBoxItem Content="当前分数（持有点数）"/><ComboBoxItem Content="精算点"/>
+                  </ComboBox>
+              </StackPanel>
+
+              <GroupBox x:Name="GapSettingsGroup" Header="分差与逆转设置" Margin="0,0,0,14" Padding="18,14">
+                <Grid>
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition Width="*"/><ColumnDefinition Width="100"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                  <TextBlock Text="展示选手" VerticalAlignment="Center"/>
+                  <ComboBox x:Name="GapPlayerComboBox" Grid.Column="1" SelectedValuePath="Tag" SelectionChanged="GapSettings_Changed"/>
+                  <TextBlock Grid.Column="2" Text="计算目标" VerticalAlignment="Center" Margin="20,0,0,0"/>
+                  <ComboBox x:Name="GapTargetComboBox" Grid.Column="3" SelectedValuePath="Content" SelectionChanged="GapSettings_Changed">
+                    <ComboBoxItem Content="逆转上一位"/><ComboBoxItem Content="逆转前二"/><ComboBoxItem Content="逆转一位"/>
+                  </ComboBox>
+                </Grid>
+              </GroupBox>
+
+              <Grid Margin="2,2,2,8">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                <TextBlock Text="选手数据" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <CheckBox x:Name="ShowTotalCheckBox" Grid.Column="1" Content="OBS 显示精算点" Checked="ShowTotal_Changed" Unchecked="ShowTotal_Changed"/>
+              </Grid>
+              <ItemsControl x:Name="PlayerEditorsControl" HorizontalContentAlignment="Stretch" Margin="-6,0,-6,4">
+                <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate>
+                    <Border Style="{StaticResource PlayerCardStyle}">
+                      <StackPanel>
+                        <Grid>
+                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                          <Border Background="#223B3A" BorderBrush="#3E6259" BorderThickness="1" CornerRadius="5" Padding="10,5" HorizontalAlignment="Left" VerticalAlignment="Top">
+                            <TextBlock Text="{Binding SeatLabel}" Foreground="#9EE3CF" FontSize="12" FontWeight="SemiBold"/>
+                          </Border>
+                          <Border Grid.Column="1" Width="56" Height="56" Visibility="{Binding Portrait.AvatarVisibility}" CornerRadius="8" BorderBrush="#4E6578" BorderThickness="1"
+                                  Background="#20303E" ClipToBounds="True" ToolTip="已选头像预览，确认修改后播出">
+                            <Grid>
+                              <TextBlock Text="{Binding AvatarPreviewText}" FontSize="11" Foreground="{StaticResource AppMutedTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <TextBlock.Style>
+                                  <Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/>
+                                    <Style.Triggers><DataTrigger Binding="{Binding AvatarPreview}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                                  </Style>
+                                </TextBlock.Style>
+                              </TextBlock>
+                              <Image Source="{Binding AvatarPreview}" Stretch="UniformToFill">
+                                <Image.OpacityMask><VisualBrush><VisualBrush.Visual><Border Background="White" CornerRadius="7" Width="70" Height="70"/></VisualBrush.Visual></VisualBrush></Image.OpacityMask>
+                              </Image>
+                            </Grid>
+                          </Border>
+                        </Grid>
+                        <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                                   FontSize="17" FontWeight="SemiBold" Height="44" Margin="0,8,0,4"/>
+                        <TextBlock Text="持有点数" Foreground="{StaticResource AppMutedTextBrush}" FontSize="12"/>
+                        <TextBlock Text="{Binding ScoreDisplay}" FontFamily="{StaticResource NumericFont}" FontSize="30" Margin="0,2,0,8"/>
+                        <Border Height="1" Background="#2D3C4C" Margin="0,0,0,8"/>
+                        <StackPanel Visibility="{Binding SixiangPriorVisibility}">
+                          <TextBlock Text="此前累计精算点" Foreground="{StaticResource AppMutedTextBrush}" FontSize="12" Margin="0,0,0,8"/>
+                          <TextBox Text="{Binding SixiangPrior, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEditSixiangPrior}"
+                                   FontSize="18" FontFamily="{StaticResource NumericFont}" Height="38" Margin="0,0,0,10"
+                                   AutomationProperties.Name="此前累计精算点"/>
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding TotalVisibility}">
+                          <TextBlock Text="{Binding TotalLabel}" Foreground="{StaticResource AppMutedTextBrush}" FontSize="12" Margin="0,0,0,8"/>
+                          <TextBox Text="{Binding Total, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEditTotal}"
+                                   FontSize="18" FontFamily="{StaticResource NumericFont}" Height="38" Margin="0,0,0,10"
+                                   AutomationProperties.Name="{Binding TotalLabel}"/>
+                        </StackPanel>
+                        <StackPanel Visibility="{Binding Portrait.Visibility}" Margin="0,0,0,10">
+                          <DockPanel Margin="0,0,0,4">
+                            <Border DockPanel.Dock="Right" Width="56" Height="44" Background="#071232" CornerRadius="5">
+                              <Grid>
+                                <TextBlock Text="{Binding Portrait.PreviewHint}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                  <TextBlock.Style>
+                                    <Style TargetType="TextBlock">
+                                      <Setter Property="Visibility" Value="Collapsed"/>
+                                      <Style.Triggers><DataTrigger Binding="{Binding Portrait.Preview}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                                    </Style>
+                                  </TextBlock.Style>
+                                </TextBlock>
+                                <Image Source="{Binding Portrait.Preview}" Stretch="Uniform" AutomationProperties.Name="四象战立绘缩略图"/>
+                              </Grid>
+                            </Border>
+                            <TextBlock Text="四象战立绘" FontSize="12" VerticalAlignment="Center" FontWeight="SemiBold"/>
+                          </DockPanel>
+                          <WrapPanel>
+                            <Button Content="上传立绘" Click="UploadSixiangPortrait_Click" Padding="6" FontSize="12" MinWidth="0"/>
+                            <Button Content="清空立绘" Tag="clear" Click="EditSixiangPortrait_Click" Padding="6" FontSize="12" MinWidth="0"/>
+                            <Button Content="重置" Visibility="{Binding Portrait.TransformVisibility}" Click="EditSixiangPortrait_Click" Padding="6" FontSize="12" MinWidth="0"/>
+                          </WrapPanel>
+                          <StackPanel Visibility="{Binding Portrait.TransformVisibility}">
+                            <DockPanel Margin="0,4,0,0">
+                              <TextBlock DockPanel.Dock="Right" Text="{Binding Portrait.ScaleText}"/>
+                              <TextBlock Text="缩放" Foreground="{StaticResource AppMutedTextBrush}"/>
+                            </DockPanel>
+                            <Slider Minimum="0.5" Maximum="6" TickFrequency="0.05" SmallChange="0.05" IsSnapToTickEnabled="True"
+                                    IsMoveToPointEnabled="True" Value="{Binding Portrait.Scale, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    AutomationProperties.Name="{Binding SeatLabel, StringFormat={}{0} 立绘缩放}"
+                                    PreviewMouseLeftButtonUp="SixiangPortrait_Commit" LostKeyboardFocus="SixiangPortrait_Commit" KeyUp="SixiangPortrait_Commit"/>
+                            <DockPanel Margin="0,4,0,0">
+                              <TextBlock DockPanel.Dock="Right" Text="{Binding Portrait.PosXText}"/>
+                              <TextBlock Text="水平 X" Foreground="{StaticResource AppMutedTextBrush}"/>
+                            </DockPanel>
+                            <Slider Minimum="-80" Maximum="80" TickFrequency="0.5" SmallChange="0.5" IsSnapToTickEnabled="True"
+                                    IsMoveToPointEnabled="True" Value="{Binding Portrait.PosX, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    AutomationProperties.Name="{Binding SeatLabel, StringFormat={}{0} 立绘水平 X}"
+                                    PreviewMouseLeftButtonUp="SixiangPortrait_Commit" LostKeyboardFocus="SixiangPortrait_Commit" KeyUp="SixiangPortrait_Commit"/>
+                            <DockPanel Margin="0,4,0,0">
+                              <TextBlock DockPanel.Dock="Right" Text="{Binding Portrait.PosYText}"/>
+                              <TextBlock Text="垂直 Y" Foreground="{StaticResource AppMutedTextBrush}"/>
+                            </DockPanel>
+                            <Slider Minimum="-80" Maximum="80" TickFrequency="0.5" SmallChange="0.5" IsSnapToTickEnabled="True"
+                                    IsMoveToPointEnabled="True" Value="{Binding Portrait.PosY, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                    AutomationProperties.Name="{Binding SeatLabel, StringFormat={}{0} 立绘垂直 Y}"
+                                    PreviewMouseLeftButtonUp="SixiangPortrait_Commit" LostKeyboardFocus="SixiangPortrait_Commit" KeyUp="SixiangPortrait_Commit"/>
+                          </StackPanel>
+                        </StackPanel>
+                        <Grid>
+                          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="4"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                          <Button Content="上传头像" Visibility="{Binding Portrait.AvatarVisibility}" Click="UploadAvatar_Click" ToolTip="{Binding AvatarStatus}" Padding="3,7" FontSize="12"
+                                  AutomationProperties.Name="{Binding SeatLabel, StringFormat={}{0} 上传头像}"/>
+                          <Button Grid.Column="2" Content="选手设置" Click="OpenPlayerDetails_Click" Padding="3,7" FontSize="12"
+                                  AutomationProperties.Name="{Binding SeatLabel, StringFormat={}{0} 选手设置}"/>
+                        </Grid>
+                      </StackPanel>
+                    </Border>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel x:Name="EventFrameControls" Margin="0,10,0,0">
+                <WrapPanel><Image Name="FrameThumbnail" Width="40" Height="40" Margin="4,0,12,0"/><Button Content="更换赛事头像框" Click="EventFrame_Click"/><TextBlock Name="FrameExceptions" VerticalAlignment="Center"/><Button Name="FollowFrameButton" Content="全员使用赛事框" Click="FollowFrame_Click"/></WrapPanel>
+                <Expander Header="排版与计分设置" Margin="4,8"><StackPanel>
+                  <WrapPanel><TextBlock Text="计分规则" VerticalAlignment="Center"/>
+                    <ComboBox Name="CardRule" SelectionChanged="CardOptions_Changed"><ComboBoxItem Content="得失分"/><ComboBoxItem Content="精算点"/></ComboBox>
+                    <TextBlock Text="名称" VerticalAlignment="Center"/>
+                    <ComboBox Name="CardNames" SelectionChanged="CardOptions_Changed"><ComboBoxItem Content="选手姓名"/><ComboBoxItem Content="队伍名称"/><ComboBoxItem Content="姓名＋头像下方队名"/></ComboBox>
+                    <Button Content="薄荷框" Tag="mint" Click="EventFrame_Click"/><Button Content="芙莉莲框" Tag="frieren" Click="EventFrame_Click"/></WrapPanel>
+                  <UniformGrid Columns="2">
+                    <TextBlock Text="队名字号"/><Slider Name="TeamFont" Minimum="12" Maximum="32" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="CardLayout_Changed" PreviewMouseLeftButtonUp="SanmaGap_Commit" LostKeyboardFocus="SanmaGap_Commit" KeyUp="SanmaGap_Commit"/>
+                    <TextBlock Text="头像大小（%）"/><Slider Name="AvatarScale" Minimum="50" Maximum="100" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="CardLayout_Changed" PreviewMouseLeftButtonUp="SanmaGap_Commit" LostKeyboardFocus="SanmaGap_Commit" KeyUp="SanmaGap_Commit"/>
+                    <TextBlock Text="头像水平偏移（%）"/><Slider Name="AvatarOffsetX" Minimum="-25" Maximum="25" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="CardLayout_Changed" PreviewMouseLeftButtonUp="SanmaGap_Commit" LostKeyboardFocus="SanmaGap_Commit" KeyUp="SanmaGap_Commit"/>
+                    <TextBlock Text="头像垂直偏移（%）"/><Slider Name="AvatarOffsetY" Minimum="-25" Maximum="25" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="CardLayout_Changed" PreviewMouseLeftButtonUp="SanmaGap_Commit" LostKeyboardFocus="SanmaGap_Commit" KeyUp="SanmaGap_Commit"/>
+                    <TextBlock Text="选手间距"/><Slider Name="CardGap" Minimum="0" Maximum="64" TickFrequency="1" IsSnapToTickEnabled="True" ValueChanged="CardLayout_Changed" PreviewMouseLeftButtonUp="SanmaGap_Commit" LostKeyboardFocus="SanmaGap_Commit" KeyUp="SanmaGap_Commit"/>
+                  </UniformGrid></StackPanel></Expander>
+              </StackPanel>
+              <Expander Header="更多工具" Margin="4,16,4,8">
+                <WrapPanel Margin="0,12,0,0">
+                  <CheckBox x:Name="ShowReversalOptions" Content="显示逆转分析样式" VerticalAlignment="Center" Click="ToggleReversal_Click"/>
+                  <Button Content="导播台同步" Click="OpenDeskSync_Click" Margin="18,0,8,0"/>
+                  <Button Content="赛前彩排" Click="OpenRehearsal_Click"/>
+                </WrapPanel>
+              </Expander>
+            </StackPanel>
+          </ScrollViewer>
+          <ScrollViewer x:Name="DetailsPage" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel>
+              <DockPanel Margin="0,0,0,18">
+                <Button DockPanel.Dock="Right" Content="返回选手卡" Click="BackToPlayers_Click"/>
+                <TextBlock x:Name="DetailsHeading" FontSize="18" FontWeight="SemiBold" VerticalAlignment="Center"/>
+              </DockPanel>
+              <ContentControl x:Name="DetailsEditor" HorizontalContentAlignment="Stretch"/>
+            </StackPanel>
+          </ScrollViewer>
+        </Grid>
+
+        <Border x:Name="LiveFooter" Grid.Row="1" Visibility="{Binding IsChecked, ElementName=PlayersTab, Converter={StaticResource VisibleWhen}}" Margin="0,18,0,0" Padding="18,15" BorderThickness="1" CornerRadius="10" Background="{StaticResource AppSurfaceBrush}">
+          <Border.Style><Style TargetType="Border"><Setter Property="BorderBrush" Value="#344457"/>
+            <Style.Triggers><DataTrigger Binding="{Binding IsEnabled, ElementName=ConfirmChangesButton}" Value="True"><Setter Property="BorderBrush" Value="#8B575D"/></DataTrigger></Style.Triggers>
+          </Style></Border.Style>
+          <Grid>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+            <StackPanel Margin="0,0,22,0" VerticalAlignment="Center">
+              <TextBlock x:Name="ChangeStatusText" Text="暂无待确认修改" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"
+                         AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.LiveSetting="Polite"/>
+              <TextBlock Text="选手资料与此前累计统一保存" FontSize="12" Foreground="{StaticResource AppMutedTextBrush}" Margin="0,5,0,0"/>
+              <TextBlock x:Name="PlayerInputStatusText" Foreground="#FF9BA1" TextWrapping="Wrap">
+                <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Margin" Value="0,5,0,0"/>
+                  <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
+                </Style></TextBlock.Style>
+              </TextBlock>
+            </StackPanel>
+            <Button x:Name="ConfirmChangesButton" Grid.Column="1" Content="确认修改" Click="ConfirmChanges_Click"
+                    Style="{StaticResource ConfirmChangesButtonStyle}" FontSize="15" Width="216" Height="46" IsEnabled="False" VerticalAlignment="Center"/>
+          </Grid>
         </Border>
 
-        <GroupBox x:Name="VerticalMatchSettingsGroup" Header="赛事展示内容" Margin="0,0,0,14" Padding="18,14">
-          <Grid>
-            <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition Width="*"/><ColumnDefinition Width="100"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <TextBlock Visibility="Collapsed" Text="名称内容" VerticalAlignment="Center"/>
-            <ComboBox x:Name="VerticalNameComboBox" Visibility="Collapsed" Grid.Column="1" SelectedValuePath="Content" SelectionChanged="VerticalContent_Changed">
-              <ComboBoxItem Content="所属队伍"/><ComboBoxItem Content="选手姓名"/>
-            </ComboBox>
-            <TextBlock Grid.Column="2" Text="数值内容" VerticalAlignment="Center" Margin="20,0,0,0"/>
-            <ComboBox x:Name="VerticalNumberComboBox" Grid.Column="3" SelectedValuePath="Content" SelectionChanged="VerticalContent_Changed">
-              <ComboBoxItem Content="当前分数（持有点数）"/><ComboBoxItem Content="精算点"/>
-            </ComboBox>
-          </Grid>
-        </GroupBox>
-
-        <GroupBox x:Name="GapSettingsGroup" Header="分差与逆转设置" Margin="0,0,0,14" Padding="18,14">
-          <Grid>
-            <Grid.ColumnDefinitions><ColumnDefinition Width="80"/><ColumnDefinition Width="*"/><ColumnDefinition Width="100"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-            <TextBlock Text="展示选手" VerticalAlignment="Center"/>
-            <ComboBox x:Name="GapPlayerComboBox" Grid.Column="1" SelectedValuePath="Tag" SelectionChanged="GapSettings_Changed"/>
-            <TextBlock Grid.Column="2" Text="计算目标" VerticalAlignment="Center" Margin="20,0,0,0"/>
-            <ComboBox x:Name="GapTargetComboBox" Grid.Column="3" SelectedValuePath="Content" SelectionChanged="GapSettings_Changed">
-              <ComboBoxItem Content="逆转上一位"/><ComboBoxItem Content="逆转前二"/><ComboBoxItem Content="逆转一位"/>
-            </ComboBox>
-          </Grid>
-        </GroupBox>
-
-        <Grid Margin="2,6,2,14">
-          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <TextBlock Text="选手数据" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
-          <CheckBox x:Name="ShowTotalCheckBox" Grid.Column="1" Content="OBS 显示精算点" Checked="ShowTotal_Changed" Unchecked="ShowTotal_Changed"/>
-        </Grid>
-        <ItemsControl x:Name="PlayerEditorsControl" HorizontalContentAlignment="Stretch" Margin="-6,0,-6,4">
-          <ItemsControl.ItemsPanel><ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
-          <ItemsControl.ItemTemplate>
-            <DataTemplate>
-              <Border Style="{StaticResource PlayerCardStyle}">
-                <StackPanel>
-                  <Grid>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="72"/></Grid.ColumnDefinitions>
-                    <Border Background="#223B3A" BorderBrush="#3E6259" BorderThickness="1" CornerRadius="5" Padding="10,5" HorizontalAlignment="Left" VerticalAlignment="Top">
-                      <TextBlock Text="{Binding SeatLabel}" Foreground="#9EE3CF" FontSize="12" FontWeight="SemiBold"/>
-                    </Border>
-                    <Border Grid.Column="1" Width="72" Height="72" Visibility="{Binding Portrait.AvatarVisibility}" CornerRadius="8" BorderBrush="#4E6578" BorderThickness="1"
-                            Background="#20303E" ClipToBounds="True" ToolTip="已选头像预览，确认修改后播出">
-                      <Grid>
-                        <TextBlock Text="{Binding AvatarPreviewText}" FontSize="11" Foreground="{StaticResource AppMutedTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center">
-                          <TextBlock.Style>
-                            <Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/>
-                              <Style.Triggers><DataTrigger Binding="{Binding AvatarPreview}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
-                            </Style>
-                          </TextBlock.Style>
-                        </TextBlock>
-                        <Image Source="{Binding AvatarPreview}" Stretch="UniformToFill">
-                          <Image.OpacityMask><VisualBrush><VisualBrush.Visual><Border Background="White" CornerRadius="7" Width="70" Height="70"/></VisualBrush.Visual></VisualBrush></Image.OpacityMask>
-                        </Image>
-                      </Grid>
-                    </Border>
-                  </Grid>
-                  <TextBlock Text="{Binding Name}" ToolTip="{Binding Name}" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
-                             FontSize="19" FontWeight="SemiBold" Height="52" Margin="0,12,0,14"/>
-                  <TextBlock Text="持有点数" Foreground="{StaticResource AppMutedTextBrush}" FontSize="12"/>
-                  <TextBlock Text="{Binding ScoreDisplay}" FontFamily="{StaticResource NumericFont}" FontSize="38" Margin="0,4,0,14"/>
-                  <Border Height="1" Background="#2D3C4C" Margin="0,0,0,14"/>
-                  <StackPanel Visibility="{Binding SixiangPriorVisibility}">
-                    <TextBlock Text="此前累计精算点" Foreground="{StaticResource AppMutedTextBrush}" FontSize="12" Margin="0,0,0,8"/>
-                    <TextBox Text="{Binding SixiangPrior, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEditSixiangPrior}"
-                             FontSize="18" FontFamily="{StaticResource NumericFont}" Height="40" Margin="0,0,0,16"
-                             AutomationProperties.Name="此前累计精算点"/>
-                  </StackPanel>
-                  <StackPanel Visibility="{Binding TotalVisibility}">
-                    <TextBlock Text="{Binding TotalLabel}" Foreground="{StaticResource AppMutedTextBrush}" FontSize="12" Margin="0,0,0,8"/>
-                    <TextBox Text="{Binding Total, UpdateSourceTrigger=PropertyChanged}" IsEnabled="{Binding CanEditTotal}"
-                             FontSize="18" FontFamily="{StaticResource NumericFont}" Height="40" Margin="0,0,0,16"
-                             AutomationProperties.Name="{Binding TotalLabel}"/>
-                  </StackPanel>
-                  <StackPanel Visibility="{Binding Portrait.Visibility}" Margin="0,0,0,10">
-                    <DockPanel Margin="0,0,0,4">
-                      <Border DockPanel.Dock="Right" Width="74" Height="50" Background="#071232" CornerRadius="5">
-                        <Grid>
-                          <TextBlock Text="{Binding Portrait.PreviewHint}" FontSize="11" HorizontalAlignment="Center" VerticalAlignment="Center">
-                            <TextBlock.Style>
-                              <Style TargetType="TextBlock">
-                                <Setter Property="Visibility" Value="Collapsed"/>
-                                <Style.Triggers><DataTrigger Binding="{Binding Portrait.Preview}" Value="{x:Null}"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
-                              </Style>
-                            </TextBlock.Style>
-                          </TextBlock>
-                          <Image Source="{Binding Portrait.Preview}" Stretch="Uniform" AutomationProperties.Name="四象战立绘缩略图"/>
-                        </Grid>
-                      </Border>
-                      <TextBlock Text="四象战立绘" VerticalAlignment="Center" FontWeight="SemiBold"/>
-                    </DockPanel>
-                    <WrapPanel>
-                      <Button Content="上传立绘" Click="UploadSixiangPortrait_Click" Padding="6" FontSize="12" MinWidth="0"/>
-                      <Button Content="清空立绘" Tag="clear" Click="EditSixiangPortrait_Click" Padding="6" FontSize="12" MinWidth="0"/>
-                      <Button Content="重置" Visibility="{Binding Portrait.TransformVisibility}" Click="EditSixiangPortrait_Click" Padding="6" FontSize="12" MinWidth="0"/>
-                    </WrapPanel>
-                    <StackPanel Visibility="{Binding Portrait.TransformVisibility}">
-                      <DockPanel Margin="0,4,0,0">
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding Portrait.ScaleText}"/>
-                        <TextBlock Text="缩放" Foreground="{StaticResource AppMutedTextBrush}"/>
-                      </DockPanel>
-                      <Slider Minimum="0.5" Maximum="6" TickFrequency="0.05" SmallChange="0.05" IsSnapToTickEnabled="True"
-                              IsMoveToPointEnabled="True" Value="{Binding Portrait.Scale, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                              AutomationProperties.Name="{Binding SeatLabel, StringFormat={}{0} 立绘缩放}"
-                              PreviewMouseLeftButtonUp="SixiangPortrait_Commit" LostKeyboardFocus="SixiangPortrait_Commit" KeyUp="SixiangPortrait_Commit"/>
-                      <DockPanel Margin="0,4,0,0">
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding Portrait.PosXText}"/>
-                        <TextBlock Text="水平 X" Foreground="{StaticResource AppMutedTextBrush}"/>
-                      </DockPanel>
-                      <Slider Minimum="-80" Maximum="80" TickFrequency="0.5" SmallChange="0.5" IsSnapToTickEnabled="True"
-                              IsMoveToPointEnabled="True" Value="{Binding Portrait.PosX, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                              AutomationProperties.Name="{Binding SeatLabel, StringFormat={}{0} 立绘水平 X}"
-                              PreviewMouseLeftButtonUp="SixiangPortrait_Commit" LostKeyboardFocus="SixiangPortrait_Commit" KeyUp="SixiangPortrait_Commit"/>
-                      <DockPanel Margin="0,4,0,0">
-                        <TextBlock DockPanel.Dock="Right" Text="{Binding Portrait.PosYText}"/>
-                        <TextBlock Text="垂直 Y" Foreground="{StaticResource AppMutedTextBrush}"/>
-                      </DockPanel>
-                      <Slider Minimum="-80" Maximum="80" TickFrequency="0.5" SmallChange="0.5" IsSnapToTickEnabled="True"
-                              IsMoveToPointEnabled="True" Value="{Binding Portrait.PosY, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                              AutomationProperties.Name="{Binding SeatLabel, StringFormat={}{0} 立绘垂直 Y}"
-                              PreviewMouseLeftButtonUp="SixiangPortrait_Commit" LostKeyboardFocus="SixiangPortrait_Commit" KeyUp="SixiangPortrait_Commit"/>
-                    </StackPanel>
-                  </StackPanel>
-                  <Grid>
-                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-                    <Button Content="上传头像" Visibility="{Binding Portrait.AvatarVisibility}" Click="UploadAvatar_Click" ToolTip="{Binding AvatarStatus}" Padding="8,7" FontSize="12"
-                            AutomationProperties.Name="{Binding SeatLabel, StringFormat={}{0} 上传头像}"/>
-                    <Button Grid.Column="2" Content="选手设置" Click="OpenPlayerDetails_Click" Padding="8,7" FontSize="12"
-                            AutomationProperties.Name="{Binding SeatLabel, StringFormat={}{0} 选手设置}"/>
-                  </Grid>
-                </StackPanel>
-              </Border>
-            </DataTemplate>
-          </ItemsControl.ItemTemplate>
-        </ItemsControl>
-      </StackPanel>
-    </ScrollViewer>
-
-    <Border x:Name="LiveFooter" Grid.Row="3" Margin="0,18,0,0" Padding="18,15" BorderThickness="1" CornerRadius="10" Background="{StaticResource AppSurfaceBrush}">
-      <Border.Style><Style TargetType="Border"><Setter Property="BorderBrush" Value="#344457"/>
-        <Style.Triggers><DataTrigger Binding="{Binding IsEnabled, ElementName=ConfirmChangesButton}" Value="True"><Setter Property="BorderBrush" Value="#8B575D"/></DataTrigger></Style.Triggers>
-      </Style></Border.Style>
-      <Grid>
-        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-        <StackPanel Margin="0,0,22,0" VerticalAlignment="Center">
-          <TextBlock x:Name="ChangeStatusText" Text="暂无待确认修改" FontSize="14" FontWeight="SemiBold" TextWrapping="Wrap"
-                     AutomationProperties.Name="{Binding Text, RelativeSource={RelativeSource Self}}" AutomationProperties.LiveSetting="Polite"/>
-          <TextBlock Text="选手资料与此前累计统一保存" FontSize="12" Foreground="{StaticResource AppMutedTextBrush}" Margin="0,5,0,0"/>
-          <TextBlock x:Name="PlayerInputStatusText" Foreground="#FF9BA1" TextWrapping="Wrap">
-            <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Margin" Value="0,5,0,0"/>
-              <Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers>
-            </Style></TextBlock.Style>
-          </TextBlock>
-        </StackPanel>
-        <Button x:Name="ConfirmChangesButton" Grid.Column="1" Content="确认修改" Click="ConfirmChanges_Click"
-                Style="{StaticResource ConfirmChangesButtonStyle}" FontSize="15" Width="216" Height="46" IsEnabled="False" VerticalAlignment="Center"/>
       </Grid>
-    </Border>
-
-    <!-- 二级窗口首次打开时接管对应内容，继续复用现有控件与事件。 -->
-    <Grid x:Name="DialogContentStore" Visibility="Collapsed">
-      <StackPanel x:Name="ObservationControlContent">
-        <GroupBox Header="账号登录" Padding="18" Margin="0,0,0,16">
-          <StackPanel>
-            <TextBlock x:Name="BackendStatusText" FontSize="12" Foreground="{StaticResource AppMutedTextBrush}" Text="观战后台：正在启动" TextWrapping="Wrap"/>
-            <TextBlock x:Name="AccountStatusText" Margin="0,5,0,18" FontWeight="SemiBold" Text="雀魂账号：未登录" TextWrapping="Wrap"/>
-            <Grid>
-              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="18"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-              <StackPanel><TextBlock Text="账号" Margin="0,0,0,7" Foreground="{StaticResource AppMutedTextBrush}"/><TextBox x:Name="AccountNameTextBox" AutomationProperties.Name="雀魂账号"/></StackPanel>
-              <StackPanel Grid.Column="2"><TextBlock Text="密码" Margin="0,0,0,7" Foreground="{StaticResource AppMutedTextBrush}"/><PasswordBox x:Name="PasswordInput" AutomationProperties.Name="雀魂密码"/></StackPanel>
-            </Grid>
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,14,0,0">
-              <Button x:Name="LogoutButton" Content="退出登录" Click="Logout_Click" Margin="0,0,10,0"/>
-              <Button x:Name="LoginButton" Content="登录" Click="Login_Click" Padding="28,8" Background="#2B544D" BorderBrush="#69CFB2"/>
-            </StackPanel>
-          </StackPanel>
-        </GroupBox>
-        <GroupBox Header="大会对局" Padding="18">
-          <StackPanel>
-            <TextBlock x:Name="LoginRequiredText" Text="先完成登录，即可输入大会 ID 获取对局。" Foreground="#E4C386" Margin="0,0,0,14" TextWrapping="Wrap"/>
-            <StackPanel x:Name="ContestAccessPanel" IsEnabled="False">
-              <Grid>
-                <Grid.ColumnDefinitions><ColumnDefinition Width="76"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                <TextBlock Text="大会 ID" VerticalAlignment="Center"/>
-                <TextBox x:Name="ContestIdTextBox" Grid.Column="1" AutomationProperties.Name="大会 ID"/>
-                <Button x:Name="FetchGamesButton" Grid.Column="2" Content="获取对局" Click="FetchGames_Click" Margin="12,0,0,0"/>
-              </Grid>
-              <Grid Margin="0,14,0,14">
-                <ListBox x:Name="ContestGamesList" Height="156" DisplayMemberPath="Label" SelectionChanged="ContestGameSelection_Changed" AutomationProperties.Name="大会对局列表"/>
-                <TextBlock Text="获取大会对局后，在这里选择要观战的场次" TextWrapping="Wrap" Margin="24" Foreground="{StaticResource AppMutedTextBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
-                  <TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Items.Count, ElementName=ContestGamesList}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style>
-                </TextBlock>
-              </Grid>
-              <WrapPanel>
-                <Button x:Name="StartObserveButton" Content="开始观战" Click="StartObserve_Click" Background="#2B544D" BorderBrush="#69CFB2"/>
-                <Button x:Name="StopObserveButton" Content="停止观战" Click="StopObserve_Click" Margin="10,0,0,0"/>
-                <Button Content="延迟/实时观战" Click="OpenObservationMode_Click" Margin="10,0,0,0"/>
-              </WrapPanel>
-            </StackPanel>
-          </StackPanel>
-        </GroupBox>
-        <TextBlock x:Name="ControlStatusText" Margin="2,14,2,0" Foreground="#CBD8E5" TextWrapping="Wrap"/>
-        <TextBlock x:Name="ApiDataStatusText" Margin="2,8,2,0" FontSize="12" Foreground="{StaticResource AppMutedTextBrush}" Text="数据：等待首个观战快照" TextWrapping="Wrap"/>
-      </StackPanel>
-
-      <StackPanel x:Name="ObservationModeContent">
-        <TextBlock Text="观战方式" FontWeight="SemiBold" Margin="0,0,0,10"/>
-        <ComboBox x:Name="ObserveModeComboBox" SelectedIndex="0">
-          <ComboBoxItem Content="延迟观战" Tag="delayed"/><ComboBoxItem Content="实时观战" Tag="realtime"/>
-        </ComboBox>
-        <TextBlock Text="播出延迟时间（0～30 秒）" FontWeight="SemiBold" Margin="0,26,0,10"/>
-        <Grid>
-          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-          <TextBox x:Name="ApiDelayTextBox" TextChanged="ApiDelayText_Changed" FontSize="18" FontFamily="{StaticResource NumericFont}" AutomationProperties.Name="播出延迟秒数"/>
-          <Button x:Name="ApplyApiDelayButton" Grid.Column="1" Content="延迟已应用" Margin="8,3,3,3" Click="ApplyApiDelay_Click" IsEnabled="False"/>
-        </Grid>
-        <TextBlock Margin="3,12,3,0" Foreground="#AAB3C0" TextWrapping="Wrap" Text="延迟/实时观战用于下一次开始观战；播出延迟需点击应用。"/>
-        <TextBlock x:Name="ApiDelayStatusText" Margin="3,12,3,0" Foreground="#AAB3C0" TextWrapping="Wrap"/>
-      </StackPanel>
-
-      <StackPanel x:Name="ReportsContent">
-        <TextBlock x:Name="ReportStatusText" Foreground="#AAB3C0" TextWrapping="Wrap" Text="等待新对局；报告保存在程序目录的 reports 文件夹。"/>
-        <WrapPanel Margin="0,12,0,16">
-          <Button Content="保存当前报告" Click="SaveCurrentReport_Click"/>
-          <Button Content="打开报告目录" Click="OpenReportsFolder_Click" Margin="8,3,3,3"/>
-        </WrapPanel>
-        <Grid Height="340" Margin="0,0,0,14">
-        <ListBox x:Name="RoundRecordsList" Margin="0" HorizontalContentAlignment="Stretch">
-          <ListBox.ItemTemplate>
-            <DataTemplate>
-              <Border BorderBrush="#344457" BorderThickness="0,0,0,1" Padding="4,12">
-                <StackPanel>
-                  <TextBlock Text="{Binding Header}" Foreground="#9EE3CF" FontWeight="SemiBold" FontSize="16"/>
-                  <TextBlock Text="{Binding ResultText}" FontSize="15" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,10,0,0"/>
-                  <TextBlock Text="{Binding HandText}" LineHeight="22" TextWrapping="Wrap" Foreground="#CBD3DF" Margin="0,5,0,0"/>
-                  <TextBlock Text="{Binding FanText}" LineHeight="22" TextWrapping="Wrap" Foreground="#CBD3DF" Margin="0,5,0,0"/>
-                  <TextBlock Text="{Binding ScoreText}" TextWrapping="Wrap" Foreground="#AAB3C0" Margin="0,5,0,0"/>
-                </StackPanel>
-              </Border>
-            </DataTemplate>
-          </ListBox.ItemTemplate>
-        </ListBox>
-          <StackPanel x:Name="RoundRecordsEmptyState" HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False">
-            <TextBlock Text="暂无逐局记录" FontSize="17" FontWeight="SemiBold" Foreground="#CBD3DF" HorizontalAlignment="Center"/>
-            <TextBlock Text="开始观战后，和牌与流局明细会自动显示在这里。" Foreground="#AAB3C0" TextWrapping="Wrap" Margin="0,9,0,0"/>
-          </StackPanel>
-        </Grid>
-        <TextBlock Text="从开始观战时记录逐局结算。未接收到的详情显示“未提供”，不会根据分数变化猜测。"
-                   TextWrapping="Wrap" Foreground="#AAB3C0" Margin="3,0,3,12"/>
-        <Button x:Name="StageProjectedTotalsButton" Content="等待半庄结束" Click="StageProjectedTotals_Click" HorizontalAlignment="Left" IsEnabled="False"/>
-        <TextBlock x:Name="CumulativeSettlementHintText" Margin="3,8,3,0" Foreground="#AAB3C0" TextWrapping="Wrap"
-                   Text="同一半庄只计算一次；累计分、手工名字、头像和头像框会按雀魂账号跟随选手。"/>
-      </StackPanel>
-
-      <Grid x:Name="PreviewContent">
-        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+      <Grid x:Name="PreviewContent" SizeChanged="PreviewContent_SizeChanged" Grid.Column="1" Margin="16,0,0,0" Background="{StaticResource AppBackgroundBrush}">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition x:Name="PreviewRow" Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
         <DockPanel Margin="0,0,0,10">
-          <CheckBox DockPanel.Dock="Right" Content="窗口置顶" IsChecked="{Binding Topmost, RelativeSource={RelativeSource AncestorType=Window}, Mode=TwoWay}"/>
-          <TextBlock Text="1920 × 1080 OBS 实时预览" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          <Button DockPanel.Dock="Right" x:Name="ExpandPreviewButton" Content="放大" Click="ExpandPreview_Click" Padding="12,5"/>
+          <TextBlock Text="实时预览" FontSize="16" FontWeight="SemiBold" VerticalAlignment="Center"/>
         </DockPanel>
-        <Border Grid.Row="1" BorderBrush="#909090" BorderThickness="1" Background="#333840">
+        <Border Grid.Row="1" BorderBrush="#425569" BorderThickness="1" Background="#333840">
           <Grid x:Name="PreviewHost" SizeChanged="PreviewHost_SizeChanged">
             <wv2:WebView2 x:Name="PreviewWebView" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             <TextBlock x:Name="PreviewErrorText" Visibility="Collapsed" Foreground="White" Background="#CC20242A"
                        TextAlignment="Center" TextWrapping="Wrap" Padding="24" HorizontalAlignment="Center" VerticalAlignment="Center"/>
           </Grid>
         </Border>
+        <Border x:Name="FeedPanel" Grid.Row="2" Margin="0,12,0,0" VerticalAlignment="Top" Padding="14" Background="{StaticResource AppSurfaceBrush}" CornerRadius="8">
+          <StackPanel>
+            <TextBlock Text="观战状态" FontSize="14" FontWeight="SemiBold"/>
+            <TextBlock x:Name="ControlStatusText" Margin="2,14,2,0" Foreground="#9EE3CF" AutomationProperties.LiveSetting="Polite" Text="请登录后选择大会对局。" TextWrapping="Wrap"/>
+            <TextBlock x:Name="ApiDataStatusText" Margin="2,8,2,0" FontSize="12" Foreground="{StaticResource AppMutedTextBrush}" Text="数据：等待首个观战快照" TextWrapping="Wrap"/>
+            <Button x:Name="CancelWaitButton" Content="取消等待" Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,12,0,0" Click="CancelWait_Click"/>
+            <TextBlock x:Name="ApiDelayStatusText" Margin="2,10,2,0" FontSize="12" Foreground="#AAB3C0" TextWrapping="Wrap"/>
+          </StackPanel>
+        </Border>
       </Grid>
 
+    </Grid>
+    <Grid Visibility="Collapsed">
       <!-- 保留旧版素材配置控件以兼容旧配置，当前样式不再提供横排入口。 -->
       <StackPanel Visibility="Collapsed">
           <GroupBox x:Name="EventCopyGroup" Header="赛事文案" Margin="0,0,0,10" Padding="8">

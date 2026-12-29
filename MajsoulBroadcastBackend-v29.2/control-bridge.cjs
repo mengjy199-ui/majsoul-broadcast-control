@@ -7,6 +7,15 @@ module.exports = function installControlBridge(context) {
   if (installed.has(broadcast)) return;
   installed.add(broadcast);
   installRoundResultCapture({ broadcast, observe, liveObserve, logger });
+  // A delayed tracker may finish connecting after stop or after switching tables.
+  // Fence its late frames before they reach OBS, the score books or the reports.
+  let target;
+  const publish = broadcast.setObserve;
+  broadcast.setObserve = function (state) {
+    if (state && target !== undefined && state.gameUuid !== target?.gameUuid) return;
+    return publish.call(this, state);
+  };
+
   const expectedToken = process.env.MAJSOUL_V29_CONTROL_TOKEN || "";
   const originalHandleMessage = broadcast.handleMessage.bind(broadcast);
 
@@ -80,6 +89,8 @@ module.exports = function installControlBridge(context) {
           const gameUuid = typeof data.gameUuid === "string" ? data.gameUuid.trim() : "";
           const mode = data.mode === "realtime" ? "realtime" : "delayed";
           if (!gameUuid) throw new Error("未选择对局");
+          const request = { gameUuid, mode };
+          target = request;
           broadcast.setObserve(null);
           broadcast.setMode(mode);
           if (mode === "realtime") {
@@ -89,16 +100,23 @@ module.exports = function installControlBridge(context) {
             observe.stop();
             await liveObserve.start(gameUuid);
           }
+          if (target !== request) {
+            if (target?.mode !== mode) (mode === "realtime" ? observe : liveObserve).stop();
+            sendResult(session, requestId, false, null, "该观战请求已取消");
+            return;
+          }
           sendResult(session, requestId, true, { gameUuid, mode });
           return;
         }
         case "observe.stop":
+          target = null;
           observe.stop();
           liveObserve.stop();
           broadcast.setMode("idle");
           sendResult(session, requestId, true, {});
           return;
         case "host.shutdown":
+          target = null;
           observe.stop();
           liveObserve.stop();
           liqi.logout();

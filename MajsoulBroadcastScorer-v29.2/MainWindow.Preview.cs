@@ -37,6 +37,12 @@ public partial class MainWindow
         }
     }
 
+    private void PreviewContent_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        // Limit the frame rather than stretching a landscape preview into a tall sidebar.
+        PreviewRow.MaxHeight = Math.Ceiling(e.NewSize.Width * 9 / 16) + 2;
+    }
+
     private void PreviewHost_SizeChanged(object sender, SizeChangedEventArgs e) => ResizePreview();
 
     private void ResizePreview()

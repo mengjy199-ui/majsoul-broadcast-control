@@ -115,3 +115,41 @@ test('yakuman uses its own count and preserves exact points', () => {
   assert.equal(winner.fromSeat,null);
   assert.equal(winner.points,96000);
 });
+
+test('a cancelled delayed observation cannot replace the next table or undo its start', async () => {
+  const previous = process.env.MAJSOUL_V29_CONTROL_TOKEN;
+  const token = 'local-test-only';
+  process.env.MAJSOUL_V29_CONTROL_TOKEN = token;
+  let context;
+  try { context = setup(); }
+  finally {
+    if (previous === undefined) delete process.env.MAJSOUL_V29_CONTROL_TOKEN;
+    else process.env.MAJSOUL_V29_CONTROL_TOKEN = previous;
+  }
+  const { broadcast, observe, liveObserve } = context;
+  const replies = {};
+  broadcast.send = (_, message) => { replies[message.requestId] = message; };
+  broadcast.setMode = mode => { broadcast.mode = mode; };
+  observe.stop = () => {};
+  let stops = 0, finish;
+  liveObserve.stop = () => { stops++; };
+  liveObserve.start = id => id === 'old' ? new Promise(resolve => { finish = resolve; }) : Promise.resolve();
+  const send = (requestId, command, gameUuid) => broadcast.handleMessage({}, JSON.stringify({
+    type: 'control', requestId, token, command, data: { mode: 'delayed', gameUuid }
+  }));
+  const pending = send('a', 'observe.start', 'old');
+  await send('b', 'observe.stop');
+  broadcast.setObserve({ gameUuid: 'old' });
+  assert.equal(broadcast.state, null);
+  assert.equal(broadcast.mode, 'idle');
+  await send('c', 'observe.start', 'new');
+  broadcast.setObserve({ gameUuid: 'new' });
+  finish();
+  await pending;
+  broadcast.setObserve({ gameUuid: 'old', ended: true });
+  assert.equal(broadcast.state.gameUuid, 'new');
+  assert.equal(stops, 1);
+  assert.equal(replies.a.ok, false);
+  assert.equal(replies.b.ok, true);
+  assert.equal(replies.c.ok, true);
+});

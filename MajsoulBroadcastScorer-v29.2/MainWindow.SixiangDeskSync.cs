@@ -205,6 +205,7 @@ public partial class MainWindow
     private void UpdateDeskSyncWindow()
     {
         var options = _settings.SixiangDeskSync;
+        DeskEnabledHint.Visibility = options.Enabled ? Visibility.Visible : Visibility.Collapsed;
         _deskSyncWindow?.UpdateState(options, _deskStatus ??
             (options.Enabled ? "等待手动同步或四人终局。" : "同步已关闭。启用并保存后可推送。"), _deskBusy, IsRehearsing);
     }

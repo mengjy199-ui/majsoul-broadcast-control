@@ -217,8 +217,6 @@ public partial class MainWindow
     private void SetManualEditingEnabled(bool enabled)
     {
         MainContentRoot.IsEnabled = enabled;
-        foreach (var pair in _toolWindows)
-            if (pair.Key != "preview") pair.Value.IsEnabled = enabled;
     }
 
     private void MainWindow_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
@@ -296,6 +294,8 @@ public partial class MainWindow
             UpdatePlayerEditors(display);
             UpdateConfirmChangesButton();
             UpdateCumulativeSettlement(display);
+            PlayersTab.IsChecked = true;
+            ShowCards();
         }
         catch (ArgumentException)
         {

@@ -108,6 +108,10 @@ public partial class MainWindow : Window
         ContestIdTextBox.Text = _settings.ContestId;
         BackendStatusText.Text = "观战后台：" + _backendManager.Status;
         ApiDelayTextBox.Text = _settings.ApiDisplayDelaySeconds.ToString("0.##", CultureInfo.CurrentCulture);
+        ShowReversalOptions.IsChecked = _settings.OverlayStyle is OverlayLayoutStyle.GapConditions or OverlayLayoutStyle.SixiangReversal;
+        UpdateReversalVisibility();
+        UpdateDeskSyncWindow();
+        SetAuthenticationState(false);
         OverlayStyleComboBox.SelectedValue = _settings.OverlayStyle switch
         {
             OverlayLayoutStyle.GapConditions => "逆转分析",
@@ -192,7 +196,7 @@ public partial class MainWindow : Window
               $"{(display.Ended ? "半庄已结束" : "进行中")}　分数更新 {scoreUpdate}"
             : "数据：尚未收到有效观战画面，继续保留最后一次选手资料";
         ApiDelayStatusText.Text =
-            $"当前 {_settings.ApiDisplayDelaySeconds:0.##} 秒　待播 {_apiStateQueue.Count} 条" +
+            $"OBS 额外延迟 {_settings.ApiDisplayDelaySeconds:0.##} 秒　待播 {_apiStateQueue.Count} 条" +
             (_apiStateQueue.DroppedCount > 0 ? $"　已丢弃过旧数据 {_apiStateQueue.DroppedCount} 条" : string.Empty) +
             $"　收包 {FormatTime(_lastApiReceivedAt)}　播出 {FormatTime(_lastPublishedAt)}";
         ObsStatusText.Text = ObsOverlayServer.OverlayUrl;

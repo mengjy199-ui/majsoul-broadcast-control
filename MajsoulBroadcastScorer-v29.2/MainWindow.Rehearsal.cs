@@ -35,9 +35,7 @@ public partial class MainWindow
     private void SetRehearsalUi(bool active)
     {
         RehearsalBanner.Visibility = active ? Visibility.Visible : Visibility.Collapsed;
-        LiveShortcuts.IsEnabled = LiveWorkspace.IsEnabled = LiveFooter.IsEnabled = !active;
-        foreach (var (key, window) in _toolWindows)
-            if (key != "preview") window.IsEnabled = !active;
+        LiveShortcuts.IsEnabled = WorkspacePages.IsEnabled = !active;
         DeskSyncRehearsalChanged(active);
     }
 

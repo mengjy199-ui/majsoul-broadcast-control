@@ -11,6 +11,8 @@ namespace MajsoulBroadcastScorer.V27;
 
 public partial class MainWindow
 {
+    private CancellationTokenSource? _delayedStart;
+
     private void ApiClient_StatusChanged(object? sender, string status)
     {
         var connected = _apiClient.IsConnected;
@@ -342,10 +344,58 @@ public partial class MainWindow
         var mode = (ObserveModeComboBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "delayed";
         await RunControlActionAsync("正在进入观战…", async () =>
         {
-            await SendCurrentControlAsync("observe.start", new { gameUuid = game.Uuid, mode });
-            ControlStatusText.Text = mode == "realtime" ? "已开始实时观战。" : "已开始延迟观战。";
+            var request = new ObservationRequest(game.Uuid, mode);
+            if (mode == "delayed")
+                await StartDelayedObservationAsync(request);
+            else
+            {
+                await SendCurrentControlAsync("observe.start", request);
+                ControlStatusText.Text = "已开始实时观战。";
+            }
         });
     }
+
+    private async Task StartDelayedObservationAsync(ObservationRequest request)
+    {
+        var generation = _controlGeneration;
+        using var waiting = CancellationTokenSource.CreateLinkedTokenSource(_apiUiLifetime.Token);
+        _delayedStart = waiting;
+        var elapsed = System.Diagnostics.Stopwatch.StartNew();
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
+        void ShowElapsed(object? sender, EventArgs args) =>
+            ControlStatusText.Text = $"等待延迟观战数据 · {elapsed.Elapsed:mm\\:ss}\n开局后可能需等约 5 分钟，无需重复操作。";
+
+        timer.Tick += ShowElapsed;
+        ShowElapsed(null, EventArgs.Empty);
+        CancelWaitButton.Visibility = Visibility.Visible;
+        timer.Start();
+        try
+        {
+            await SendCurrentControlAsync("observe.start", request, waiting.Token);
+            waiting.Token.ThrowIfCancellationRequested();
+            ControlStatusText.Text = "已开始延迟观战。";
+            return;
+        }
+        catch (OperationCanceledException) when (!_closingToolWindows && generation == _controlGeneration)
+        {
+            // A local cancellation alone would leave the tracker running in the backend.
+        }
+        finally
+        {
+            timer.Stop();
+            timer.Tick -= ShowElapsed;
+            CancelWaitButton.Visibility = Visibility.Collapsed;
+            _delayedStart = null;
+        }
+
+        ControlStatusText.Text = "正在停止等待…";
+        await SendCurrentControlAsync("observe.stop");
+        ControlStatusText.Text = waiting.IsCancellationRequested
+            ? "已取消等待，可重新选局。"
+            : "已等待 6 分钟，仍未收到延迟观战数据。请刷新对局列表后重试。";
+    }
+
+    private void CancelWait_Click(object sender, RoutedEventArgs e) => _delayedStart?.Cancel();
 
     private async void StopObserve_Click(object sender, RoutedEventArgs e) =>
         await RunControlActionAsync("正在停止观战…", async () =>
@@ -379,15 +429,16 @@ public partial class MainWindow
         AccountNameTextBox.IsEnabled = enabled && !_isAuthenticated;
         PasswordInput.IsEnabled = enabled && !_isAuthenticated;
         ContestAccessPanel.IsEnabled = enabled && _isAuthenticated;
+        ObserveModeComboBox.IsEnabled = !_controlBusy;
         FetchGamesButton.IsEnabled = enabled && _isAuthenticated;
         StartObserveButton.IsEnabled = enabled && _isAuthenticated && ContestGamesList.SelectedItem is ContestGameOption;
         StopObserveButton.IsEnabled = enabled && _isAuthenticated;
     }
 
-    private async Task<ControlReply> SendCurrentControlAsync(string command, object? data = null)
+    private async Task<ControlReply> SendCurrentControlAsync(string command, object? data = null, CancellationToken? token = null)
     {
         var generation = _controlGeneration;
-        var reply = await _apiClient.SendControlAsync(command, data, _apiUiLifetime.Token);
+        var reply = await _apiClient.SendControlAsync(command, data, token ?? _apiUiLifetime.Token);
         if (_closingToolWindows || !_apiClient.IsConnected || generation != _controlGeneration)
             throw new IOException("观战后台连接已变更，请重试。");
         EnsureControlSuccess(reply);

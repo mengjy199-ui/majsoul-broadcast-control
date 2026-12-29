@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Security.Cryptography;
 using System.Text;
+using System.Text.Json;
 using MajsoulBroadcastScorer.Core.V27;
 using MajsoulBroadcastScorer.V27.Services;
 
@@ -49,6 +50,53 @@ public sealed class BroadcastConnectionTests
         var afterReconnect = await reconnected.Task.WaitAsync(timeout.Token);
         Assert.Null(afterReconnect.Auth.Account);
         Assert.Equal("disconnected", afterReconnect.Auth.Connection);
+    }
+
+    [Fact]
+    public void OnlyDelayedStartExtendsTheControlDeadline()
+    {
+        var delayed = new ObservationRequest("test", "delayed");
+        Assert.Equal(TimeSpan.FromMinutes(6), BroadcastApiClient.ControlTimeout("observe.start", delayed));
+        Assert.Equal(TimeSpan.FromSeconds(30), BroadcastApiClient.ControlTimeout("observe.start", delayed with { Mode = "realtime" }));
+        Assert.Equal(TimeSpan.FromSeconds(30), BroadcastApiClient.ControlTimeout("observe.stop", delayed));
+        Assert.Equal(TimeSpan.FromSeconds(30), BroadcastApiClient.ControlTimeout("auth.login", null));
+    }
+
+    [Fact]
+    public async Task DelayedStartCanBeCancelledAndLateReplyCannotCompleteTheNextRequest()
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(12));
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        using var client = new BroadcastApiClient(new Uri($"ws://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}"));
+        client.Start();
+        using var connection = await listener.AcceptTcpClientAsync(timeout.Token);
+        using var ws = await UpgradeAsync(connection, timeout.Token);
+        await ReadHandshakeAsync(ws, timeout.Token);
+        while (!client.IsConnected) await Task.Delay(10, timeout.Token);
+
+        async Task<JsonElement> ReadControl()
+        {
+            var buffer = new byte[2048];
+            var result = await ws.ReceiveAsync(buffer, timeout.Token);
+            using var doc = JsonDocument.Parse(buffer.AsMemory(0, result.Count));
+            return doc.RootElement.Clone();
+        }
+
+        using var waiting = CancellationTokenSource.CreateLinkedTokenSource(timeout.Token);
+        var pending = client.SendControlAsync("observe.start", new ObservationRequest("table", "delayed"), waiting.Token);
+        var first = await ReadControl();
+        Assert.Equal("delayed", first.GetProperty("data").GetProperty("mode").GetString());
+        Assert.Equal("table", first.GetProperty("data").GetProperty("gameUuid").GetString());
+        waiting.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pending);
+
+        var stop = client.SendControlAsync("observe.stop", cancellationToken: timeout.Token);
+        var second = await ReadControl();
+        Assert.Equal("observe.stop", second.GetProperty("command").GetString());
+        foreach (var (request, ok) in new[] { (first, false), (second, true) })
+            await SendAsync(ws, JsonSerializer.Serialize(new { type = "control-result", requestId = request.GetProperty("requestId"), ok }), timeout.Token);
+        Assert.True((await stop).Ok);
     }
 
     private static async Task ReadHandshakeAsync(WebSocket socket, CancellationToken token)
