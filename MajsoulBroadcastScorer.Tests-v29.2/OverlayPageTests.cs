@@ -30,6 +30,19 @@ public sealed class OverlayPageTests
     }
 
     [Fact]
+    public void SixiangSecondaryScoreIsLargerThanItsLabelAndCanStillBeHidden()
+    {
+        var css = ObsOverlayPage.Html;
+        var secondary = css.Split("#sixiang-list .lp-secondary {")[1].Split('}')[0];
+        var value = css.Split("#sixiang-list .lp-secondary .lp-value {")[1].Split('}')[0];
+        Assert.Contains("align-items: baseline", secondary);
+        Assert.Contains("font-size: 17px", secondary);
+        Assert.Contains("700 22px", value);
+        Assert.Contains("tabular-nums", value);
+        Assert.Contains(".lp-secondary[hidden] { display: none; }", css);
+    }
+
+    [Fact]
     public void Overlay_HasFixedCanvasAndFourSeamlessCards()
     {
         Assert.Contains("width: 1920px", ObsOverlayPage.Html);

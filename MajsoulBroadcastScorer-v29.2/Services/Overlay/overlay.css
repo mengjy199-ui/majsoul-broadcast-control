@@ -190,11 +190,14 @@
     #sixiang-list .lp-primary.gold { color: #fff4cf; }
     #sixiang-list .lp-unit { font-size: 14px; font-weight: 700; opacity: .78; margin-left: 3px; }
     #sixiang-list .lp-secondary {
-      display: flex; gap: 4px; font-size: 13.5px; font-weight: 600; color: rgba(206,222,248,.72);
-      letter-spacing: .3px; font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: 0 1px 6px rgba(0,0,0,.8);
+      display: flex; align-items: baseline; gap: 7px; font-size: 17px; font-weight: 600; color: #c5d6ef;
+      letter-spacing: .3px; font-variant-numeric: tabular-nums; white-space: nowrap; text-shadow: 0 2px 8px rgba(0,0,0,.95);
     }
     #sixiang-list .lp-secondary[hidden] { display: none; }
-    #sixiang-list .lp-secondary .lp-value { color: rgba(223,192,115,.94); }
+    #sixiang-list .lp-secondary .lp-value {
+      font: 700 22px/1.1 "SF Pro Display", "DIN Alternate", Bahnschrift, "Segoe UI", sans-serif;
+      font-variant-numeric: tabular-nums; color: #f4d68b;
+    }
     @keyframes art-orbit-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
     @keyframes art-star-glow { 0%, 100% { transform: scale(.85); opacity: .2; } 50% { transform: scale(1.3); opacity: .5; } }
     @keyframes art-line-sweep {
